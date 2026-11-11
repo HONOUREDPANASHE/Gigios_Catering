@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { starterSuggestions } from "@/lib/compose";
 import type { Facts } from "@/lib/facts";
 import { formatMoney } from "@/lib/money";
 import { getItem, priceLabel } from "@/lib/menu";
-import type { Plan } from "@/lib/planner";
+import type { Plan, PlanLine } from "@/lib/planner";
 import { Button } from "@/components/ui/button";
 import { PlanCard } from "@/components/plan-card";
 
@@ -33,24 +33,22 @@ export function ChatPanel({
   sending,
   error,
   remembered,
-  addedPlanIds,
   onSend,
   onRetry,
   onNew,
   onLocate,
-  onAddPlan,
+  onReviewPlan,
 }: {
   messages: UiMessage[];
   mode: "demo" | "live" | "unknown";
   sending: boolean;
   error: string | null;
   remembered: Facts;
-  addedPlanIds: string[];
   onSend: (text: string) => void;
   onRetry: () => void;
   onNew: () => void;
   onLocate: (itemId: string) => void;
-  onAddPlan: (plan: Plan) => void;
+  onReviewPlan: (plan: Plan, lines: Plan["lines"]) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
@@ -60,12 +58,35 @@ export function ChatPanel({
       ? starterSuggestions()
       : (messages.findLast((message) => message.role === "assistant")?.suggestions ?? []);
   const latestAssistant = [...messages].reverse().find((message) => message.role === "assistant");
+  const latestPlan = [...messages].reverse().find((message) => message.plan)?.plan ?? null;
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<PlanLine[]>([]);
+  if (latestPlan && latestPlan.id !== draftId) {
+    setDraftId(latestPlan.id);
+    setDraft(latestPlan.lines);
+  }
+  const draftSubtotal = useMemo(
+    () => draft.reduce((sum, line) => sum + line.lineTotalCents, 0),
+    [draft],
+  );
 
   useEffect(() => {
-    if (!stickRef.current) return;
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
+    const frame = requestAnimationFrame(() => {
+      const cards = el.querySelectorAll<HTMLElement>("[data-plan-card]");
+      const card = cards[cards.length - 1];
+      const last = messages.at(-1);
+      if (last?.role === "assistant" && last.plan && card) {
+        const top = card.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8;
+        el.scrollTop = Math.max(0, top);
+        stickRef.current = false;
+        return;
+      }
+      if (!stickRef.current) return;
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [messages, sending, error]);
 
   function submitText(text: string) {
@@ -168,9 +189,10 @@ export function ChatPanel({
                 {message.plan && (
                   <PlanCard
                     plan={message.plan}
+                    lines={message.plan.id === draftId ? draft : undefined}
+                    onLinesChange={message.plan.id === draftId ? setDraft : undefined}
                     onLocate={onLocate}
-                    onAdd={() => onAddPlan(message.plan as Plan)}
-                    added={addedPlanIds.includes(message.plan.id)}
+                    onReview={(lines) => onReviewPlan(message.plan as Plan, lines)}
                   />
                 )}
               </div>
@@ -188,6 +210,16 @@ export function ChatPanel({
       </div>
 
       <div className="shrink-0 border-t border-line bg-[#fff4ee] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {latestPlan && (
+          <Button
+            type="button"
+            className="mb-2 w-full"
+            disabled={draft.length === 0}
+            onClick={() => onReviewPlan(latestPlan, draft)}
+          >
+            Review this plan · {formatMoney(draftSubtotal)}
+          </Button>
+        )}
         {error && (
           <div role="alert" className="mb-3 rounded-2xl border border-rosso bg-white px-3 py-3">
             <p>{error}</p>

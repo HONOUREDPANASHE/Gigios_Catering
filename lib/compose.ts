@@ -226,25 +226,6 @@ function describeItem(itemId: string): string {
   return parts.join(" ");
 }
 
-function describePlan(plan: Plan): string {
-  if (plan.lines.length === 0) {
-    return "I couldn’t put together a selection inside that budget from the published catering prices. The notes below say what was left off.";
-  }
-  const lines = plan.lines
-    .map(
-      (line) =>
-        `${line.quantity} × ${line.name} (${line.variantLabel}) at ${formatMoney(line.unitPriceCents)} each, line total ${formatMoney(line.lineTotalCents)}`,
-    )
-    .join("; ");
-  const budget =
-    plan.withinBudget == null
-      ? ""
-      : plan.withinBudget
-        ? ` That is within the ${formatMoney(plan.budgetCents ?? 0)} budget you mentioned.`
-        : ` That is over the ${formatMoney(plan.budgetCents ?? 0)} budget you mentioned.`;
-  return `One way to start, using published prices: ${lines}. Estimated menu subtotal ${formatMoney(plan.subtotalCents)}.${budget} Taxes, delivery, and other charges are not included. This is planning help, not a quote or an order.`;
-}
-
 function followUp(facts: Facts, focus: PlanFocus): string | null {
   if (facts.groupSize == null) return "How many people are you feeding?";
   if (facts.budgetCents == null) return "Do you have a budget to stay under?";
@@ -469,9 +450,25 @@ export function composeAssistant(messages: ChatTurn[]): ComposedReply {
   const question = followUp(facts, input.focus);
   const gapText = plan.gaps.slice(0, 2).join(" ");
   const assumptionText = plan.assumptions.slice(0, 2).join(" ");
+  const budgetSentence =
+    plan.withinBudget == null
+      ? ""
+      : plan.withinBudget
+        ? ` That is within the ${formatMoney(plan.budgetCents ?? 0)} budget you mentioned.`
+        : ` That is over the ${formatMoney(plan.budgetCents ?? 0)} budget you mentioned.`;
+  const priced = plan.lines
+    .map(
+      (line) =>
+        `${line.quantity} × ${line.name} (${line.variantLabel}) at ${formatMoney(line.unitPriceCents)}`,
+    )
+    .join("; ");
+  const lead =
+    plan.lines.length === 0
+      ? "I couldn’t put a selection inside that budget. The planning card lists what was left off."
+      : `Use the planning card to change quantities or drop a line, then choose “Review this plan.” ${priced}. Estimated menu subtotal ${formatMoney(plan.subtotalCents)}.${budgetSentence} Taxes, delivery, and other charges are not included. This is not an order.`;
   return {
     ...base,
-    content: [describePlan(plan), gapText, assumptionText, question]
+    content: [lead, gapText, assumptionText, question]
       .filter(Boolean)
       .join("\n\n"),
     highlightItemIds: [...new Set(plan.lines.map((line) => line.itemId))].slice(0, 6),

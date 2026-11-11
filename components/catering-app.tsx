@@ -36,7 +36,6 @@ export function CateringApp() {
   const [budgetDirty, setBudgetDirty] = useState(false);
   const [occasion, setOccasion] = useState("");
   const [notes, setNotes] = useState("");
-  const [addedPlanIds, setAddedPlanIds] = useState<string[]>([]);
 
   useEffect(() => {
     const apply = () => {
@@ -183,15 +182,26 @@ export function CateringApp() {
     setHighlightTick((tick) => tick + 1);
   }
 
-  function addPlan(plan: Plan) {
-    const additions: InquiryLine[] = plan.lines.map((line: PlanLine) => ({
-      itemId: line.itemId,
-      variantId: line.variantId,
-      addonId: line.addonId,
-      quantity: line.quantity,
-    }));
-    mergeLines(additions);
-    setAddedPlanIds((current) => [...current, plan.id]);
+  function reviewPlan(plan: Plan, edited: PlanLine[]) {
+    const originalKeys = new Set(
+      plan.lines.map((line) => `${line.itemId}:${line.variantId}:${line.addonId ?? ""}`),
+    );
+    const nextLines: InquiryLine[] = edited
+      .filter((line) => line.quantity > 0)
+      .map((line) => ({
+        itemId: line.itemId,
+        variantId: line.variantId,
+        addonId: line.addonId,
+        quantity: line.quantity,
+      }));
+    setLines((current) => {
+      const kept = current.filter(
+        (line) => !originalKeys.has(`${line.itemId}:${line.variantId}:${line.addonId ?? ""}`),
+      );
+      return [...kept, ...nextLines];
+    });
+    setTab("chat");
+    setInquiryOpen(true);
   }
 
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -205,16 +215,25 @@ export function CateringApp() {
       <header className="shrink-0 border-b border-line px-4 py-2 sm:px-6 sm:py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Wordmark />
-          <div className="text-right">
-            <p className="font-display text-xl tracking-[0.14em] text-rosso uppercase">
-              Catering & events
-            </p>
-            <a className="text-sm font-semibold text-rosso-deep underline" href={`tel:${restaurant.phoneTel}`}>
-              {restaurant.phoneDisplay}
-            </a>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              className={tab === "chat" ? "lg:hidden" : "hidden"}
+              onClick={() => setInquiryOpen(true)}
+            >
+              Review{count > 0 ? ` (${count})` : ""}
+            </Button>
+            <div className="text-right">
+              <p className="font-display text-xl tracking-[0.14em] text-rosso uppercase">
+                Catering & events
+              </p>
+              <a className="text-sm font-semibold text-rosso-deep underline" href={`tel:${restaurant.phoneTel}`}>
+                {restaurant.phoneDisplay}
+              </a>
+            </div>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+        <div className={`mt-3 flex flex-wrap items-end justify-between gap-3 ${tab === "chat" ? "hidden lg:flex" : ""}`}>
           <div className="max-w-3xl">
             <h1 className="font-display text-[1.7rem] leading-none tracking-wide text-ink uppercase italic sm:text-4xl">
               Pizza for your whole crew.
@@ -299,7 +318,6 @@ export function CateringApp() {
             sending={sending}
             error={error}
             remembered={remembered}
-            addedPlanIds={addedPlanIds}
             onSend={send}
             onRetry={retry}
             onNew={() => {
@@ -308,7 +326,7 @@ export function CateringApp() {
               setRemembered({ groupSize: null, budgetCents: null });
             }}
             onLocate={locate}
-            onAddPlan={addPlan}
+            onReviewPlan={reviewPlan}
           />
         </div>
       </div>
