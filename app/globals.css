@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --background: #fff8f4;
+  --foreground: #1c1412;
+  --rosso: #e10600;
+  --rosso-deep: #9e0b08;
+  --button: #c8102e;
+  --cream: #fde7c4;
+  --ink: #1c1412;
+  --muted: #5c514a;
+  --line: #f0d5cf;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-rosso: var(--rosso);
+  --color-rosso-deep: var(--rosso-deep);
+  --color-button: var(--button);
+  --color-cream: var(--cream);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-wordmark: var(--font-wordmark);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), "Source Sans 3", sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid #1c1412;
+  outline-offset: 2px;
+}
+
+.category-rule {
+  height: 0.45rem;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #e10600 0 8px,
+    transparent 8px 12px
+  );
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
