@@ -15,17 +15,21 @@ The dev server listens on port 3847. `npm run build` then `npm start` runs the p
 
 ## Configure the assistant
 
-The menu, the prices on planning cards, and demo replies all come from `data/menu.ts`. A live model is optional.
+The chat panel is the catering assistant from the teammate project. Suggested questions, the customer and staff voices, and the Groq streaming backend all come from `chatbot/`. The menu on the left is this site's menu. "Ask about this item" sends the item name, the prices from `data/menu.ts`, and any quantities already selected. The conversation is kept and sent with each new question.
 
 Copy `.env.example` to `.env.local` and set:
 
-- `OPENAI_API_KEY` — when this is missing, the app stays in **demo mode**. Demo replies are assembled on the server from the menu. They are not a live model, and the page says so.
-- `OPENAI_BASE_URL` — optional. Defaults to `https://api.openai.com/v1`. Use another OpenAI-compatible chat completions URL if you need to.
-- `OPENAI_MODEL` — optional. Defaults to `gpt-4o-mini`.
+- `GROQ_API_KEY` — required for live replies. Get a key at https://console.groq.com/keys. The key is read only on the server. Without it, the assistant does not invent answers; the page says the key is missing and a request returns that error.
+- `AUDIENCE` — `customer` (default on this public page) or `staff`.
+- `VOICE_TOGGLE` — set to `true` only to test both voices. Leave it `false` for a public launch.
+- `ORDER_URL` — optional. When set, the assistant can point people to online ordering.
+- `CHAT_MODEL`, `CHAT_FALLBACK_MODELS`, `CHAT_REASONING`, `CHAT_MAX_TOKENS`, `CHAT_START_TIMEOUT_MS`, `CHAT_COOLDOWN_MS`, `RATE_LIMIT_PER_MINUTE` — optional. Defaults match the teammate chatbot.
 
-Restart the server after changing the variables. The key is read only on the server.
+Restart the server after changing the variables.
 
-In live mode, group plans and subtotals are still calculated in application code. The model writes the wording. Replies that mention a price not on the menu are replaced. Questions about allergies, hours, lead time, delivery fees, discounts, and how to order are answered from the printed menu even when the live model is configured.
+Menu copy for the assistant lives in `chatbot/content/` (`menu.json`, `guidance.md`, and the voice files). The visible menu lives in `data/menu.ts`. Update both when the restaurant changes the menu. `{{PHONE}}`, `{{EMAIL}}`, and `{{ORDERING}}` in the content files are filled from `chatbot/content/menu.json` and `ORDER_URL`.
+
+The original Express server ran on port 3000. Those routes now run inside this Next.js app (`POST /api/chat` streams the reply, `GET /api/config` reports the voice), so one `npm run dev` is enough and port 3000 is not used.
 
 ## Update the menu
 
@@ -35,18 +39,18 @@ The original PDF is served at `/gigios-catering-menu.pdf` (`public/gigios-cateri
 
 ## Verified restaurant information
 
-`data/restaurant.ts` holds only what is printed on the supplied catering menu: address, phone, catering email, same-day note, and delivery area. The assistant will not invent hours, fees, discounts, or allergen advice.
+`data/restaurant.ts` holds only what is printed on the supplied catering menu: address, phone, catering email, same-day note, and delivery area. The chat assistant answers from `chatbot/content/`, not from this file.
 
-To add a fact, put it in `data/restaurant.ts` and mention it in the assistant copy in `lib/compose.ts` and the system prompt in `lib/live.ts`. Do not add a policy that has not been confirmed.
+To add a fact the assistant may say, put it in `chatbot/content/guidance.md` or `chatbot/content/menu.json` only after it has been confirmed. Do not add a policy that has not been confirmed.
 
-`data/review-flags.ts` lists readings that should be checked with the restaurant before they are treated as settled. They are context for the live model, not extra policies.
+`data/review-flags.ts` lists readings that should be checked with the restaurant before they are treated as settled.
 
 ## Limits
 
 - No ordering, payment, or date reservation.
 - No business hours. They are not on the catering menu.
 - Delivery is described only as printed: Evanston, Wilmette, Skokie, and Rogers Park, with unspecified extra fees outside that area.
-- Party pizzas, sandwich trays, and the taco bar do not print a guest count. The planner says so instead of inventing one.
+- Party pizzas, sandwich trays, and the taco bar do not print a guest count in `data/menu.ts`. The assistant is instructed to use the serving notes in `chatbot/content/guidance.md` and not to invent a count.
 - Salad serving ranges and soup gallons are used when a group size is known. Piece counts are used for cookies, brownies, and the sides that print them.
 - “Each extra topping +3 / +3.50” is stored only on Cheese, as $3.00 for 16" and $3.50 for 18". The menu does not list topping choices.
 - The public restaurant menu on gigiospizzaevanston.com uses different prices. This app follows the catering menu.

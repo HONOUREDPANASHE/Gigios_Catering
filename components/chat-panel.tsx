@@ -1,280 +1,312 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { starterSuggestions } from "@/lib/compose";
-import type { Facts } from "@/lib/facts";
-import { formatMoney } from "@/lib/money";
-import { getItem, priceLabel } from "@/lib/menu";
-import type { Plan, PlanLine } from "@/lib/planner";
+import { useEffect, useRef } from "react";
+import type { Audience, ChatTurn } from "@/components/use-gigios-chat";
 import { Button } from "@/components/ui/button";
-import { PlanCard } from "@/components/plan-card";
 
-export type UiMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  suggestions?: string[];
-  highlightItemIds?: string[];
-  plan?: Plan | null;
+const voices: Record<
+  Audience,
+  { subtitle: string; greeting: string; placeholder: string; suggestions: string[] }
+> = {
+  customer: {
+    subtitle: "Ask what to order for your event",
+    greeting:
+      "Hi! I'm Gigio's catering assistant. Tell me about your event — how many people, what kind of event — and I'll help you figure out what to order.",
+    placeholder: "e.g. Pizza for 25 people on Friday",
+    suggestions: [
+      "Pizza for 30 people at a work lunch",
+      "What should we order for a study group of 12?",
+      "Vegetarian options for a party",
+      "Do you deliver to Skokie?",
+    ],
+  },
+  staff: {
+    subtitle: "Build catering orders and replies",
+    greeting:
+      "Happy to help. Tell me what the customer needs — headcount, budget, date — and I'll build the order and give you a line to send them.",
+    placeholder: "e.g. Customer needs lunch for 25, $300 budget",
+    suggestions: [
+      "Customer has $250 for 30 people. What can they get?",
+      "Salad for 20 people. What's the cheapest way?",
+      "Guest has a tree nut allergy. Is the menu safe?",
+      'Can they do half cheese, half pepperoni on an 18"?',
+    ],
+  },
 };
 
-function paragraphs(content: string) {
-  return content
-    .replace(/\*\*/g, "")
-    .replace(/`/g, "")
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean);
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+}
+
+function inline(value: string) {
+  return escapeHtml(value).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+export function renderMarkdown(text: string) {
+  const out: string[] = [];
+  let list: "ul" | "ol" | null = null;
+  const closeList = () => {
+    if (list) {
+      out.push(`</${list}>`);
+      list = null;
+    }
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    let match: RegExpMatchArray | null;
+    if ((match = line.match(/^\s*[-*•]\s+(.*)/))) {
+      if (list !== "ul") {
+        closeList();
+        out.push("<ul>");
+        list = "ul";
+      }
+      out.push(`<li>${inline(match[1] ?? "")}</li>`);
+    } else if ((match = line.match(/^\s*\d+[.)]\s+(.*)/))) {
+      if (list !== "ol") {
+        closeList();
+        out.push("<ol>");
+        list = "ol";
+      }
+      out.push(`<li>${inline(match[1] ?? "")}</li>`);
+    } else if ((match = line.match(/^#{1,6}\s+(.*)/))) {
+      closeList();
+      out.push(`<h4>${inline(match[1] ?? "")}</h4>`);
+    } else if (line.trim() === "") {
+      closeList();
+    } else {
+      closeList();
+      out.push(`<p>${inline(line)}</p>`);
+    }
+  }
+  closeList();
+  return out.join("");
+}
+
+function Bubble({
+  role,
+  text,
+  copyButton = false,
+}: {
+  role: "user" | "assistant" | "error";
+  text: string;
+  copyButton?: boolean;
+}) {
+  if (role === "user") {
+    return (
+      <div className="max-w-[88%] self-end rounded-2xl rounded-br-sm bg-button px-3 py-2.5 whitespace-pre-wrap text-white">
+        {text}
+      </div>
+    );
+  }
+  return (
+    <div
+      className={
+        role === "error"
+          ? "max-w-[88%] self-start rounded-2xl rounded-bl-sm bg-[#fdecea] px-3 py-2.5 text-[#8a1c13]"
+          : "chat-md max-w-[88%] self-start rounded-2xl rounded-bl-sm bg-white px-3 py-2.5 shadow-sm"
+      }
+    >
+      {role === "error" ? (
+        text
+      ) : (
+        <div dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} />
+      )}
+      {copyButton && (
+        <button
+          type="button"
+          className="mt-1 text-xs text-muted underline"
+          onClick={async (event) => {
+            const button = event.currentTarget;
+            try {
+              await navigator.clipboard.writeText(text);
+              button.textContent = "Copied";
+            } catch {
+              button.textContent = "Couldn't copy";
+            }
+          }}
+        >
+          Copy
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function ChatPanel({
   messages,
-  mode,
+  streaming,
   sending,
   error,
-  remembered,
-  onSend,
+  audience,
+  voiceToggle,
+  groqConfigured,
+  onSubmit,
   onRetry,
   onNew,
-  onLocate,
-  onReviewPlan,
+  onAudience,
 }: {
-  messages: UiMessage[];
-  mode: "demo" | "live" | "unknown";
+  messages: ChatTurn[];
+  streaming: string;
   sending: boolean;
   error: string | null;
-  remembered: Facts;
-  onSend: (text: string) => void;
+  audience: Audience;
+  voiceToggle: boolean;
+  groqConfigured: boolean | null;
+  onSubmit: (text: string) => void;
   onRetry: () => void;
   onNew: () => void;
-  onLocate: (itemId: string) => void;
-  onReviewPlan: (plan: Plan, lines: Plan["lines"]) => void;
+  onAudience: (audience: Audience) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const stickRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const suggestions =
-    messages.length === 0
-      ? starterSuggestions()
-      : (messages.findLast((message) => message.role === "assistant")?.suggestions ?? []);
-  const latestAssistant = [...messages].reverse().find((message) => message.role === "assistant");
-  const latestPlan = [...messages].reverse().find((message) => message.plan)?.plan ?? null;
-  const [draftId, setDraftId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<PlanLine[]>([]);
-  if (latestPlan && latestPlan.id !== draftId) {
-    setDraftId(latestPlan.id);
-    setDraft(latestPlan.lines);
-  }
-  const draftSubtotal = useMemo(
-    () => draft.reduce((sum, line) => sum + line.lineTotalCents, 0),
-    [draft],
-  );
+  const stickRef = useRef(true);
+  const voice = voices[audience];
 
   useEffect(() => {
     const el = scrollerRef.current;
-    if (!el) return;
-    const frame = requestAnimationFrame(() => {
-      const cards = el.querySelectorAll<HTMLElement>("[data-plan-card]");
-      const card = cards[cards.length - 1];
-      const last = messages.at(-1);
-      if (last?.role === "assistant" && last.plan && card) {
-        const top = card.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 8;
-        el.scrollTop = Math.max(0, top);
-        stickRef.current = false;
-        return;
-      }
-      if (!stickRef.current) return;
-      el.scrollTop = el.scrollHeight;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [messages, sending, error]);
+    if (!el || !stickRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [messages, streaming, sending, error]);
 
   function submitText(text: string) {
     if (!text.trim() || sending) return;
     stickRef.current = true;
-    onSend(text);
-    if (inputRef.current) inputRef.current.value = "";
+    onSubmit(text);
+    if (inputRef.current) {
+      inputRef.current.value = "";
+      inputRef.current.style.height = "auto";
+    }
   }
 
   return (
     <div className="flex h-full max-h-full min-h-0 flex-col overflow-hidden bg-[#fff4ee]">
-      <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+      <div className="flex items-start justify-between gap-3 border-b border-line bg-button px-4 py-3 text-white">
         <div>
-          <h2 className="font-display text-2xl tracking-wide text-rosso uppercase italic">
-            Catering assistant
-          </h2>
-          <p className="text-sm text-muted">
-            {mode === "live"
-              ? "Live assistant. Prices on the cards come from the menu."
-              : mode === "demo"
-                ? "Demo mode. Answers come from the menu, not a live AI model."
-                : "Checking the assistant…"}
-          </p>
-          {(remembered.groupSize || remembered.budgetCents != null) && (
-            <p className="mt-1 text-sm font-semibold">
-              Noted
-              {remembered.groupSize ? `: ${remembered.groupSize} people` : ""}
-              {remembered.budgetCents != null
-                ? `${remembered.groupSize ? " · " : ": "}budget ${formatMoney(remembered.budgetCents)}`
-                : ""}
-            </p>
-          )}
+          <h2 className="font-display text-2xl tracking-wide uppercase italic">Gigio&apos;s Catering</h2>
+          <p className="text-sm text-white/90">{voice.subtitle}</p>
         </div>
-        <Button type="button" variant="outline" onClick={onNew} disabled={sending || messages.length === 0}>
-          New conversation
+        <Button
+          type="button"
+          variant="outline"
+          className="border-white/40 bg-transparent text-white hover:bg-white/15"
+          onClick={onNew}
+          disabled={sending || messages.length === 0}
+        >
+          New chat
         </Button>
       </div>
-
+      {voiceToggle && (
+        <div className="flex items-center gap-2 border-b border-line bg-white px-4 py-2 text-xs text-muted">
+          <span>Testing voice:</span>
+          <div role="radiogroup" aria-label="Who the assistant talks to" className="flex overflow-hidden rounded-full border border-line">
+            {(["staff", "customer"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={audience === option}
+                className={
+                  audience === option
+                    ? "min-h-11 bg-button px-3 font-semibold text-white capitalize"
+                    : "min-h-11 bg-white px-3 capitalize"
+                }
+                onClick={() => onAudience(option)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div
         ref={scrollerRef}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4"
         onScroll={() => {
           const el = scrollerRef.current;
           if (!el) return;
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className="max-w-none space-y-3">
-          <div className="mr-6 rounded-2xl rounded-tl-sm bg-white px-3 py-3 text-[0.98rem] leading-6 shadow-sm">
-            Hi! I’m Gigio’s catering assistant. I can help you explore the menu, compare options, and plan an order for your group. What are you planning?
-          </div>
-          {messages.map((message) => (
-            <div key={message.id} className={message.role === "user" ? "ml-8" : "mr-6"}>
-              <div
-                className={
-                  message.role === "user"
-                    ? "rounded-2xl rounded-tr-sm bg-button px-3 py-3 text-[0.98rem] leading-6 text-white"
-                    : "rounded-2xl rounded-tl-sm bg-white px-3 py-3 text-[0.98rem] leading-6 shadow-sm"
-                }
-              >
-                {paragraphs(message.content).map((paragraph, index) => (
-                  <p key={`${message.id}-${index}`} className="mt-2 first:mt-0">
-                    {paragraph}
-                  </p>
-                ))}
-                {message.role === "assistant" &&
-                  message.highlightItemIds &&
-                  message.highlightItemIds.length > 0 &&
-                  !message.plan && (
-                    <ul className="mt-3 space-y-2">
-                      {message.highlightItemIds.map((itemId) => {
-                        let item: ReturnType<typeof getItem> | null = null;
-                        try {
-                          item = getItem(itemId);
-                        } catch {
-                          item = null;
-                        }
-                        if (!item) return null;
-                        return (
-                          <li
-                            key={itemId}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#fff8f4] px-3 py-2"
-                          >
-                            <span>
-                              <span className="font-semibold">{item.name}</span>
-                              <span className="mt-0.5 block text-sm text-muted">{priceLabel(item)}</span>
-                            </span>
-                            <button
-                              type="button"
-                              className="min-h-11 font-semibold text-rosso-deep underline"
-                              onClick={() => onLocate(itemId)}
-                            >
-                              Show in menu
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                {message.plan && (
-                  <PlanCard
-                    plan={message.plan}
-                    lines={message.plan.id === draftId ? draft : undefined}
-                    onLinesChange={message.plan.id === draftId ? setDraft : undefined}
-                    onLocate={onLocate}
-                    onReview={(lines) => onReviewPlan(message.plan as Plan, lines)}
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-          {sending && (
-            <div className="mr-6 rounded-2xl bg-white px-3 py-3 text-sm text-muted shadow-sm" role="status">
-              Gigio’s assistant is writing a reply…
-            </div>
-          )}
-        </div>
-        <div className="sr-only" aria-live="polite">
-          {latestAssistant?.content ?? ""}
-        </div>
-      </div>
-
-      <div className="shrink-0 border-t border-line bg-[#fff4ee] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        {latestPlan && (
-          <Button
-            type="button"
-            className="mb-2 w-full"
-            disabled={draft.length === 0}
-            onClick={() => onReviewPlan(latestPlan, draft)}
-          >
-            Review this plan · {formatMoney(draftSubtotal)}
-          </Button>
+        {groqConfigured === false && (
+          <p className="rounded-2xl border border-line bg-white px-3 py-2 text-sm">
+            This assistant calls Groq on the server. Add <code>GROQ_API_KEY</code> to <code>.env.local</code> and
+            restart. Create a key at https://console.groq.com/keys
+          </p>
         )}
-        {error && (
-          <div role="alert" className="mb-3 rounded-2xl border border-rosso bg-white px-3 py-3">
-            <p>{error}</p>
-            <Button type="button" className="mt-2" onClick={onRetry} disabled={sending}>
-              Try again
-            </Button>
-          </div>
-        )}
-        {suggestions.length > 0 && (
-          <div className="mb-2 flex gap-2 overflow-x-auto pb-1" aria-label="Suggested questions">
-            {suggestions.map((suggestion) => (
+        <Bubble role="assistant" text={voice.greeting} />
+        {messages.length === 0 && !sending && (
+          <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
+            {voice.suggestions.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
-                disabled={sending}
+                className="min-h-11 rounded-full border border-line bg-white px-3 text-left text-sm font-semibold hover:border-rosso"
                 onClick={() => submitText(suggestion)}
-                className="min-h-11 shrink-0 rounded-full border border-line bg-white px-3 text-left text-sm font-semibold hover:border-rosso disabled:opacity-50"
               >
                 {suggestion}
               </button>
             ))}
           </div>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitText(inputRef.current?.value ?? "");
-          }}
-        >
-          <label htmlFor="chat-input" className="text-sm font-semibold">
-            Message the catering assistant
-          </label>
-          <div className="mt-1 flex items-end gap-2">
-            <textarea
-              id="chat-input"
-              ref={inputRef}
-              rows={2}
-              maxLength={1500}
-              required
-              placeholder="Ask about a tray, a group size, or a budget"
-              className="min-h-11 w-full resize-none rounded-2xl border border-line bg-white px-3 py-2 text-base"
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  submitText(inputRef.current?.value ?? "");
-                }
-              }}
-            />
-            <Button type="submit" disabled={sending}>
-              Send
+        {messages.map((message, index) => (
+          <Bubble
+            key={`${message.role}-${index}`}
+            role={message.role}
+            text={message.content}
+            copyButton={message.role === "assistant"}
+          />
+        ))}
+        {sending && (
+          <Bubble role="assistant" text={streaming || "Thinking…"} />
+        )}
+        {error && (
+          <div className="max-w-[88%] self-start rounded-2xl bg-[#fdecea] px-3 py-2.5 text-[#8a1c13]">
+            <p>{error}</p>
+            <Button type="button" className="mt-2" onClick={onRetry} disabled={sending}>
+              Try again
             </Button>
           </div>
-          <p className="mt-1 text-xs text-muted">Enter to send. Shift+Enter for a new line.</p>
-        </form>
+        )}
       </div>
+      <form
+        className="shrink-0 border-t border-line bg-[#fff4ee] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitText(inputRef.current?.value ?? "");
+        }}
+      >
+        <label htmlFor="chat-input" className="text-sm font-semibold">
+          Message the catering assistant
+        </label>
+        <div className="mt-1 flex items-end gap-2">
+          <textarea
+            id="chat-input"
+            ref={inputRef}
+            rows={2}
+            maxLength={2000}
+            placeholder={voice.placeholder}
+            aria-label="Your message"
+            className="min-h-11 w-full resize-none rounded-2xl border border-line bg-white px-3 py-2 text-base"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submitText(inputRef.current?.value ?? "");
+              }
+            }}
+            onInput={(event) => {
+              const field = event.currentTarget;
+              field.style.height = "auto";
+              field.style.height = `${field.scrollHeight}px`;
+            }}
+          />
+          <Button type="submit" disabled={sending}>
+            Send
+          </Button>
+        </div>
+        <p className="mt-1 text-center text-[11px] text-muted">
+          AI assistant · estimates only · orders by phone or email
+        </p>
+      </form>
     </div>
   );
 }

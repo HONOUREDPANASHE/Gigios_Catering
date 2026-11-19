@@ -1,0 +1,299 @@
+{
+  "_source": "public/menu/gigios-catering-menu.pdf",
+  "_notes": "Prices in USD. Dietary flags were removed because the menu does not give them; use item descriptions only.",
+  "business": {
+    "name": "Gigio's Pizzeria",
+    "since": 1968,
+    "address": "1001 Davis St, Evanston, IL 60201",
+    "website": "www.gigiospizzaevanston.com",
+    "catering_phone": "847.328.0990",
+    "catering_email": "gigioscatering@pescarahospitality.com",
+    "ordering": "Catering inquiries and orders by phone or email.",
+    "fulfillment": ["pickup", "delivery"],
+    "delivery_area": ["Evanston", "Wilmette", "Skokie", "Rogers Park"],
+    "delivery_notes": "Additional fees apply outside the delivery radius.",
+    "same_day": "Gigio's will do its best to accommodate same-day catering orders."
+  },
+  "categories": [
+    {
+      "id": "party_pizzas",
+      "name": "Party Pizzas",
+      "notes": "Original thin crust. Minimum order of 3 pizzas.",
+      "items": [
+        {
+          "id": "pizza_cheese",
+          "name": "Cheese",
+          "description": "Original thin crust cheese pizza.",
+          "pricing": [
+            { "size": "16\"", "price": 19.99 },
+            { "size": "18\"", "price": 23.99 }
+          ],
+          "extra_topping": [
+            { "size": "16\"", "price": 3.0 },
+            { "size": "18\"", "price": 3.5 }
+          ]
+        },
+        {
+          "id": "pizza_gigios_special",
+          "name": "Gigio's Special",
+          "description": "Sausage, mushrooms, green pepper & onions.",
+          "pricing": [
+            { "size": "16\"", "price": 29.99 },
+            { "size": "18\"", "price": 32.99 }
+          ]
+        },
+        {
+          "id": "pizza_vegetarian",
+          "name": "Vegetarian",
+          "description": "Mushrooms, onion, green peppers.",
+          "pricing": [
+            { "size": "16\"", "price": 26.99 },
+            { "size": "18\"", "price": 31.99 }
+          ]
+        },
+        {
+          "id": "pizza_meat_lovers",
+          "name": "Meat Lovers",
+          "description": "Sausage, pepperoni, bacon, Genoa salami.",
+          "pricing": [
+            { "size": "16\"", "price": 32.99 },
+            { "size": "18\"", "price": 34.99 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sandwich_trays",
+      "name": "Sandwich Trays",
+      "notes": "Cut slider-size. Priced by the dozen, minimum 2 dozen per item.",
+      "items": [
+        {
+          "id": "sandwich_italian_beef",
+          "name": "Italian Beef",
+          "description": "Thinly sliced house-made beef, served with jus.",
+          "pricing": [{ "size": "dozen", "price": 48, "pieces": 12 }]
+        },
+        {
+          "id": "sandwich_italian_sausage",
+          "name": "Italian Sausage",
+          "description": "Char-grilled mild sausage.",
+          "pricing": [{ "size": "dozen", "price": 38, "pieces": 12 }]
+        },
+        {
+          "id": "sandwich_meatball",
+          "name": "Meatball",
+          "description": "House-made pork & beef meatballs, marinara.",
+          "pricing": [{ "size": "dozen", "price": 48, "pieces": 12 }]
+        },
+        {
+          "id": "sandwich_chicken_parm",
+          "name": "Chicken Parm",
+          "description": "Panko-breaded chicken, mozzarella, marinara.",
+          "pricing": [{ "size": "dozen", "price": 54, "pieces": 12 }]
+        },
+        {
+          "id": "sandwich_hamburger",
+          "name": "Hamburger",
+          "description": "1/3 lb patties, lettuce, tomato, onion, pickle.",
+          "pricing": [{ "size": "dozen", "price": 48, "pieces": 12 }]
+        }
+      ]
+    },
+    {
+      "id": "soup",
+      "name": "Soup",
+      "notes": "By the gallon. Serves 12-15.",
+      "items": [
+        {
+          "id": "soup_chicken_noodle",
+          "name": "Chicken Noodle (Homemade)",
+          "description": "Homemade chicken noodle soup.",
+          "pricing": [{ "size": "gallon", "price": 50, "serves": "12-15" }]
+        },
+        {
+          "id": "soup_chili",
+          "name": "Chili",
+          "description": "Chili.",
+          "pricing": [{ "size": "gallon", "price": 45, "serves": "12-15" }]
+        }
+      ]
+    },
+    {
+      "id": "salads",
+      "name": "Salads",
+      "notes": "Half pan serves 10-12, full pan serves 20-25. Dressings: Italian, Ranch, Caesar, Balsamic Vinaigrette.",
+      "dressings": ["Italian", "Ranch", "Caesar", "Balsamic Vinaigrette"],
+      "items": [
+        {
+          "id": "salad_garden",
+          "name": "Garden Salad",
+          "description": "Romaine, iceberg, cherry tomatoes, cucumber, radish, carrot.",
+          "pricing": [
+            { "size": "half pan", "price": 45, "serves": "10-12" },
+            { "size": "full pan", "price": 85, "serves": "20-25" }
+          ],
+          "add_ons": [
+            { "name": "Grilled Chicken", "half_pan": 25, "full_pan": 45 },
+            { "name": "Steak", "half_pan": 30, "full_pan": 55 }
+          ]
+        },
+        {
+          "id": "salad_caesar",
+          "name": "Caesar Salad",
+          "description": "Romaine, parmesan, croutons, caesar dressing.",
+          "pricing": [
+            { "size": "half pan", "price": 48, "serves": "10-12" },
+            { "size": "full pan", "price": 90, "serves": "20-25" }
+          ],
+          "add_ons": [
+            { "name": "Grilled Chicken", "half_pan": 25, "full_pan": 45 }
+          ]
+        },
+        {
+          "id": "salad_pollo_chopped",
+          "name": "Pollo Chopped Salad",
+          "description": "Grilled chicken, bacon, blue cheese, penne, raisins.",
+          "pricing": [
+            { "size": "half pan", "price": 75, "serves": "10-12" },
+            { "size": "full pan", "price": 140, "serves": "20-25" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sides",
+      "name": "Sides",
+      "notes": "Prices shown half pan / full pan.",
+      "items": [
+        {
+          "id": "side_fries",
+          "name": "Hand Cut Fries",
+          "description": "Hand cut fries.",
+          "pricing": [
+            { "size": "half pan", "price": 35 },
+            { "size": "full pan", "price": 65 }
+          ]
+        },
+        {
+          "id": "side_onion_rings",
+          "name": "Onion Rings",
+          "description": "Onion rings.",
+          "pricing": [
+            { "size": "half pan", "price": 42 },
+            { "size": "full pan", "price": 78 }
+          ]
+        },
+        {
+          "id": "side_mozzarella_sticks",
+          "name": "Mozzarella Sticks",
+          "description": "Mozzarella sticks.",
+          "pricing": [
+            { "size": "half pan", "price": 55, "pieces": 50 },
+            { "size": "full pan", "price": 100, "pieces": 100 }
+          ]
+        },
+        {
+          "id": "side_chicken_tenders",
+          "name": "Chicken Tenders",
+          "description": "Chicken tenders.",
+          "pricing": [
+            { "size": "half pan", "price": 60, "pieces": 30 },
+            { "size": "full pan", "price": 110, "pieces": 60 }
+          ]
+        },
+        {
+          "id": "side_chicken_wings",
+          "name": "Chicken Wings",
+          "description": "Buffalo or BBQ.",
+          "options": ["Buffalo", "BBQ"],
+          "pricing": [
+            { "size": "half pan", "price": 70, "pieces": 50 },
+            { "size": "full pan", "price": 130, "pieces": 100 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "taco_bar",
+      "name": "South of the Border Taco Bar",
+      "notes": "Includes rice, beans, lettuce, tomato, cilantro, cheese, sour cream. Prices shown half tray / full tray.",
+      "includes": ["rice", "beans", "lettuce", "tomato", "cilantro", "cheese", "sour cream"],
+      "items": [
+        {
+          "id": "taco_beef_or_chicken",
+          "name": "Beef or Chicken",
+          "options": ["Beef", "Chicken"],
+          "pricing": [
+            { "size": "half tray", "price": 60 },
+            { "size": "full tray", "price": 110 }
+          ]
+        },
+        {
+          "id": "taco_steak_or_al_pastor",
+          "name": "Steak or Al Pastor",
+          "options": ["Steak", "Al Pastor"],
+          "pricing": [
+            { "size": "half tray", "price": 70 },
+            { "size": "full tray", "price": 130 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sweet_treats",
+      "name": "Sweet Treats",
+      "items": [
+        {
+          "id": "dessert_nutella_pizza",
+          "name": "Nutella Pizza",
+          "description": "14\" thin crust, Nutella, powdered sugar.",
+          "pricing": [{ "size": "14\"", "price": 19 }]
+        },
+        {
+          "id": "dessert_cookie_tray",
+          "name": "Cookie Tray",
+          "pricing": [
+            { "size": "half tray", "price": 30, "pieces": 12 },
+            { "size": "full tray", "price": 60, "pieces": 24 }
+          ]
+        },
+        {
+          "id": "dessert_brownie_tray",
+          "name": "Brownie Tray",
+          "pricing": [
+            { "size": "half tray", "price": 30, "pieces": 12 },
+            { "size": "full tray", "price": 60, "pieces": 24 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "extras",
+      "name": "Extra Stuff",
+      "items": [
+        {
+          "id": "extra_flatware",
+          "name": "Disposable Flatware",
+          "pricing": [{ "size": "per person", "price": 1 }]
+        },
+        {
+          "id": "extra_2l_soda",
+          "name": "2-Liter Soda",
+          "options": ["Coke", "Diet Coke", "Sprite"],
+          "pricing": [{ "size": "2-liter", "price": 4 }]
+        },
+        {
+          "id": "extra_soda_cans",
+          "name": "6 Pack Soda Cans",
+          "options": ["Coke", "Diet Coke", "Sprite"],
+          "pricing": [{ "size": "6 pack", "price": 10 }]
+        },
+        {
+          "id": "extra_ice",
+          "name": "10 lb Bag of Ice",
+          "pricing": [{ "size": "10 lb", "price": 3 }]
+        }
+      ]
+    }
+  ]
+}

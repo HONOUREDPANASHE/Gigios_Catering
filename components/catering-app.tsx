@@ -3,16 +3,14 @@
 import { useEffect, useState } from "react";
 import type { MenuItem } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
-import type { Facts } from "@/lib/facts";
+import { askAboutItemMessage } from "@/lib/ask-item";
 import type { InquiryLine } from "@/lib/inquiry";
-import type { Plan, PlanLine } from "@/lib/planner";
 import { Button } from "@/components/ui/button";
-import { ChatPanel, type UiMessage } from "@/components/chat-panel";
+import { ChatPanel } from "@/components/chat-panel";
+import { useGigiosChat } from "@/components/use-gigios-chat";
 import { InquiryDialog } from "@/components/inquiry-dialog";
 import { MenuBrowser } from "@/components/menu-browser";
 import { CheckerStrip, Wordmark } from "@/components/wordmark";
-
-type AssistantMode = "demo" | "live" | "unknown";
 
 function lineKey(line: Pick<InquiryLine, "itemId" | "variantId" | "addonId">) {
   return `${line.itemId}:${line.variantId}:${line.addonId ?? ""}`;
@@ -22,18 +20,10 @@ export function CateringApp() {
   const [tab, setTab] = useState<"menu" | "chat">("menu");
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<InquiryLine[]>([]);
-  const [messages, setMessages] = useState<UiMessage[]>([]);
-  const [mode, setMode] = useState<AssistantMode>("unknown");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [remembered, setRemembered] = useState<Facts>({ groupSize: null, budgetCents: null });
-  const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const [highlightTick, setHighlightTick] = useState(0);
+  const chat = useGigiosChat();
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [groupSize, setGroupSize] = useState("");
   const [budget, setBudget] = useState("");
-  const [groupDirty, setGroupDirty] = useState(false);
-  const [budgetDirty, setBudgetDirty] = useState(false);
   const [occasion, setOccasion] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -51,21 +41,6 @@ export function CateringApp() {
       viewport?.removeEventListener("resize", apply);
       viewport?.removeEventListener("scroll", apply);
       window.removeEventListener("resize", apply);
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/chat")
-      .then((response) => response.json())
-      .then((data: { mode?: AssistantMode }) => {
-        if (!cancelled && (data.mode === "demo" || data.mode === "live")) setMode(data.mode);
-      })
-      .catch(() => {
-        if (!cancelled) setMode("demo");
-      });
-    return () => {
-      cancelled = true;
     };
   }, []);
 
@@ -97,111 +72,13 @@ export function CateringApp() {
     );
   }
 
-  function applyRemembered(next: Facts) {
-    setRemembered(next);
-    if (!groupDirty && next.groupSize) setGroupSize(String(next.groupSize));
-    if (!budgetDirty && next.budgetCents != null) {
-      setBudget((next.budgetCents / 100).toFixed(2).replace(/\.00$/, ""));
-    }
-  }
-
-  async function requestReply(history: UiMessage[]) {
-    setSending(true);
-    setError(null);
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: history.map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
-        }),
-      });
-      const data = (await response.json()) as {
-        error?: string;
-        mode?: AssistantMode;
-        remembered?: Facts;
-        message?: {
-          content: string;
-          suggestions: string[];
-          highlightItemIds: string[];
-          plan: Plan | null;
-        };
-      };
-      if (!response.ok || !data.message) {
-        setError(data.error || "The assistant didn’t respond. Please try again.");
-        return;
-      }
-      if (data.mode === "demo" || data.mode === "live") setMode(data.mode);
-      if (data.remembered) applyRemembered(data.remembered);
-      setMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: data.message?.content ?? "",
-          suggestions: data.message?.suggestions ?? [],
-          highlightItemIds: data.message?.highlightItemIds ?? [],
-          plan: data.message?.plan ?? null,
-        },
-      ]);
-    } catch {
-      setError("The assistant didn’t respond. Check your connection and try again.");
-    } finally {
-      setSending(false);
-    }
-  }
-
   function send(text: string) {
-    const content = text.trim();
-    if (!content || sending) return;
-    const history: UiMessage[] = [
-      ...messages,
-      { id: crypto.randomUUID(), role: "user", content },
-    ];
-    setMessages(history);
     setTab("chat");
-    void requestReply(history);
-  }
-
-  function retry() {
-    if (sending || messages.at(-1)?.role !== "user") return;
-    void requestReply(messages);
+    void chat.submit(text);
   }
 
   function askAbout(item: MenuItem) {
-    send(`Tell me about ${item.name} on the catering menu.`);
-  }
-
-  function locate(itemId: string) {
-    setQuery("");
-    setTab("menu");
-    setHighlightedId(itemId);
-    setHighlightTick((tick) => tick + 1);
-  }
-
-  function reviewPlan(plan: Plan, edited: PlanLine[]) {
-    const originalKeys = new Set(
-      plan.lines.map((line) => `${line.itemId}:${line.variantId}:${line.addonId ?? ""}`),
-    );
-    const nextLines: InquiryLine[] = edited
-      .filter((line) => line.quantity > 0)
-      .map((line) => ({
-        itemId: line.itemId,
-        variantId: line.variantId,
-        addonId: line.addonId,
-        quantity: line.quantity,
-      }));
-    setLines((current) => {
-      const kept = current.filter(
-        (line) => !originalKeys.has(`${line.itemId}:${line.variantId}:${line.addonId ?? ""}`),
-      );
-      return [...kept, ...nextLines];
-    });
-    setTab("chat");
-    setInquiryOpen(true);
+    send(askAboutItemMessage(item, lines));
   }
 
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -296,9 +173,9 @@ export function CateringApp() {
               onAdd={(line) => mergeLines([line])}
               onChangeQuantity={changeQuantity}
               onAsk={askAbout}
-              highlightedId={highlightedId}
-              highlightTick={highlightTick}
-              askingDisabled={sending}
+              highlightedId={null}
+              highlightTick={0}
+              askingDisabled={chat.sending}
             />
           </div>
         </div>
@@ -313,20 +190,17 @@ export function CateringApp() {
           }
         >
           <ChatPanel
-            messages={messages}
-            mode={mode}
-            sending={sending}
-            error={error}
-            remembered={remembered}
-            onSend={send}
-            onRetry={retry}
-            onNew={() => {
-              setMessages([]);
-              setError(null);
-              setRemembered({ groupSize: null, budgetCents: null });
-            }}
-            onLocate={locate}
-            onReviewPlan={reviewPlan}
+            messages={chat.messages}
+            streaming={chat.streaming}
+            sending={chat.sending}
+            error={chat.error}
+            audience={chat.audience}
+            voiceToggle={chat.config?.voiceToggle ?? false}
+            groqConfigured={chat.config ? chat.config.groqConfigured : null}
+            onSubmit={send}
+            onRetry={chat.retry}
+            onNew={chat.reset}
+            onAudience={chat.chooseAudience}
           />
         </div>
       </div>
@@ -338,14 +212,8 @@ export function CateringApp() {
         onChangeQuantity={changeQuantity}
         groupSize={groupSize}
         budget={budget}
-        onGroupSize={(value) => {
-          setGroupDirty(true);
-          setGroupSize(value);
-        }}
-        onBudget={(value) => {
-          setBudgetDirty(true);
-          setBudget(value);
-        }}
+        onGroupSize={setGroupSize}
+        onBudget={setBudget}
         occasion={occasion}
         onOccasion={setOccasion}
         notes={notes}
