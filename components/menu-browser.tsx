@@ -92,7 +92,7 @@ export function MenuBrowser({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Try pizza, salad, wings, cookie…"
-          className="mt-1 min-h-11 w-full rounded-full border border-line bg-white px-4 text-base"
+          className="mt-1 min-h-11 w-full rounded-full border border-line bg-white px-4 text-base transition-colors focus-visible:border-[#e8292c]"
           type="search"
         />
         <p className="sr-only" aria-live="polite">
@@ -106,7 +106,7 @@ export function MenuBrowser({
               key={category.id}
               type="button"
               onClick={() => scrollToCategory(category.id)}
-              className="min-h-11 shrink-0 rounded-full border border-line bg-white px-3 text-sm font-semibold hover:border-rosso"
+              className="min-h-11 shrink-0 rounded-full border border-line bg-white px-3 text-sm font-semibold transition-colors hover:border-[#e8292c]"
             >
               {category.name}
             </button>
@@ -123,15 +123,11 @@ export function MenuBrowser({
       <div className="space-y-8">
         {categories.map(({ category, items }) => (
           <section key={category.id} id={`category-${category.id}`} aria-labelledby={`heading-${category.id}`}>
-            <h2
-              id={`heading-${category.id}`}
-              className="font-display text-3xl tracking-wide text-rosso uppercase italic"
-            >
+            <h2 id={`heading-${category.id}`} className="text-xl font-semibold text-ink">
               {category.name}
             </h2>
-            <div className="category-rule mt-1" aria-hidden="true" />
-            {category.intro && <p className="mt-2 text-sm font-semibold tracking-wide uppercase">{category.intro}</p>}
-            <div className="mt-3 divide-y divide-line border-y border-line">
+            {category.intro && <p className="mt-1 text-sm text-muted">{category.intro}</p>}
+            <div className="mt-3 space-y-3">
               {items.map((item) => {
                 const highlighted = highlightedId === item.id;
                 return (
@@ -140,13 +136,13 @@ export function MenuBrowser({
                     id={`item-${item.id}`}
                     className={
                       highlighted
-                        ? "scroll-mt-24 bg-[#fff1ee] px-2 py-4 ring-2 ring-rosso"
-                        : "scroll-mt-24 px-2 py-4"
+                        ? "scroll-mt-24 rounded-2xl border border-[#e8292c] bg-white p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] ring-2 ring-[#e8292c]"
+                        : "scroll-mt-24 rounded-2xl border border-line bg-white p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] transition-shadow hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
                     }
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-bold tracking-wide uppercase">{item.name}</h3>
+                        <h3 className="text-lg font-semibold">{item.name}</h3>
                         {item.description && (
                           <p className="mt-1 max-w-xl text-[0.98rem] text-muted">{item.description}</p>
                         )}
@@ -251,10 +247,8 @@ export function MenuBrowser({
         ))}
       </div>
 
-      <aside className="mt-8 rounded-3xl bg-cream p-5 text-rosso-deep">
-        <h2 className="font-display text-2xl tracking-wide uppercase italic">
-          For catering inquiries & orders
-        </h2>
+      <aside className="mt-8 rounded-2xl border border-line bg-white p-5 shadow-[0_10px_30px_rgba(0,0,0,0.06)]">
+        <h2 className="text-lg font-semibold">For catering inquiries and orders</h2>
         <p className="mt-3 text-2xl font-bold tracking-wide">
           <a className="underline" href={`tel:${restaurant.phoneTel}`}>
             {restaurant.phoneDisplay}

@@ -17,7 +17,7 @@ function lineKey(line: Pick<InquiryLine, "itemId" | "variantId" | "addonId">) {
 }
 
 export function CateringApp() {
-  const [tab, setTab] = useState<"menu" | "chat">("menu");
+  const [chatOpen, setChatOpen] = useState<boolean | null>(null);
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<InquiryLine[]>([]);
   const chat = useGigiosChat();
@@ -73,7 +73,7 @@ export function CateringApp() {
   }
 
   function send(text: string) {
-    setTab("chat");
+    setChatOpen(true);
     void chat.submit(text);
   }
 
@@ -89,121 +89,70 @@ export function CateringApp() {
       style={{ height: "var(--app-height, 100dvh)" }}
     >
       <CheckerStrip />
-      <header className="shrink-0 border-b border-line px-4 py-2 sm:px-6 sm:py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Wordmark />
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              className={tab === "chat" ? "lg:hidden" : "hidden"}
-              onClick={() => setInquiryOpen(true)}
-            >
-              Review{count > 0 ? ` (${count})` : ""}
-            </Button>
-            <div className="text-right">
-              <p className="font-display text-xl tracking-[0.14em] text-rosso uppercase">
-                Catering & events
-              </p>
-              <a className="text-sm font-semibold text-rosso-deep underline" href={`tel:${restaurant.phoneTel}`}>
-                {restaurant.phoneDisplay}
-              </a>
-            </div>
-          </div>
-        </div>
-        <div className={`mt-3 flex flex-wrap items-end justify-between gap-3 ${tab === "chat" ? "hidden lg:flex" : ""}`}>
-          <div className="max-w-3xl">
-            <h1 className="font-display text-[1.7rem] leading-none tracking-wide text-ink uppercase italic sm:text-4xl">
-              Pizza for your whole crew.
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm leading-5 text-muted sm:mt-2 sm:text-base sm:leading-6">
-              Browse the menu or ask the assistant to plan an order. Copy a summary to the restaurant. This page does not place an order.
-            </p>
-          </div>
-          <Button type="button" variant="default" onClick={() => setInquiryOpen(true)}>
-            Review catering inquiry{count > 0 ? ` (${count})` : ""}
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-background px-4 py-3 sm:px-6">
+        <Wordmark />
+        <div className="flex items-center gap-3">
+          <a className="text-sm font-semibold text-rosso-deep underline" href={`tel:${restaurant.phoneTel}`}>
+            {restaurant.phoneDisplay}
+          </a>
+          <Button type="button" onClick={() => setInquiryOpen(true)}>
+            Review{count > 0 ? ` (${count})` : ""}
           </Button>
         </div>
       </header>
 
-      <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-line px-4 py-2 lg:hidden" role="tablist" aria-label="Choose menu or assistant">
-        <button
-          type="button"
-          role="tab"
-          id="tab-menu"
-          aria-selected={tab === "menu"}
-          aria-controls="panel-menu"
-          className={
-            tab === "menu"
-              ? "min-h-11 rounded-full bg-button font-semibold text-white"
-              : "min-h-11 rounded-full border border-line bg-white font-semibold"
-          }
-          onClick={() => setTab("menu")}
-        >
-          Menu
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-chat"
-          aria-selected={tab === "chat"}
-          aria-controls="panel-chat"
-          className={
-            tab === "chat"
-              ? "min-h-11 rounded-full bg-button font-semibold text-white"
-              : "min-h-11 rounded-full border border-line bg-white font-semibold"
-          }
-          onClick={() => setTab("chat")}
-        >
-          Ask the assistant
-        </button>
-      </div>
-
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div
-          id="panel-menu"
-          role="tabpanel"
-          aria-labelledby="tab-menu"
-          className={tab === "menu" ? "h-full min-h-0" : "hidden h-full min-h-0 lg:block"}
-        >
-          <div id="menu-scroller" className="h-full overflow-y-auto">
-            <MenuBrowser
-              query={query}
-              onQueryChange={setQuery}
-              inquiry={lines}
-              onAdd={(line) => mergeLines([line])}
-              onChangeQuantity={changeQuantity}
-              onAsk={askAbout}
-              highlightedId={null}
-              highlightTick={0}
-              askingDisabled={chat.sending}
-            />
-          </div>
-        </div>
-        <div
-          id="panel-chat"
-          role="tabpanel"
-          aria-labelledby="tab-chat"
-          className={
-            tab === "chat"
-              ? "flex h-full min-h-0 flex-col overflow-hidden border-line lg:border-l"
-              : "hidden h-full min-h-0 overflow-hidden border-line lg:flex lg:flex-col lg:border-l"
-          }
-        >
-          <ChatPanel
-            messages={chat.messages}
-            streaming={chat.streaming}
-            sending={chat.sending}
-            error={chat.error}
-            audience={chat.audience}
-            voiceToggle={chat.config?.voiceToggle ?? false}
-            groqConfigured={chat.config ? chat.config.groqConfigured : null}
-            onSubmit={send}
-            onRetry={chat.retry}
-            onNew={chat.reset}
-            onAudience={chat.chooseAudience}
+      <div className="flex min-h-0 flex-1">
+        <div id="menu-scroller" className="h-full min-w-0 flex-1 overflow-y-auto pb-24">
+          <MenuBrowser
+            query={query}
+            onQueryChange={setQuery}
+            inquiry={lines}
+            onAdd={(line) => mergeLines([line])}
+            onChangeQuantity={changeQuantity}
+            onAsk={askAbout}
+            highlightedId={null}
+            highlightTick={0}
+            askingDisabled={chat.sending}
           />
         </div>
+        <aside
+          className={
+            chatOpen === false
+              ? "hidden"
+              : chatOpen === true
+                ? "fixed inset-0 z-40 flex bg-background min-[960px]:static min-[960px]:z-auto min-[960px]:w-[420px] min-[960px]:shrink-0 min-[960px]:items-end min-[960px]:justify-center min-[960px]:bg-transparent min-[960px]:p-5"
+                : "fixed inset-0 z-40 hidden bg-background min-[960px]:static min-[960px]:z-auto min-[960px]:flex min-[960px]:w-[420px] min-[960px]:shrink-0 min-[960px]:items-end min-[960px]:justify-center min-[960px]:bg-transparent min-[960px]:p-5"
+          }
+        >
+          <div
+            data-chat-frame
+            className="h-full w-full min-[960px]:h-[min(600px,calc(var(--app-height)-40px))] min-[960px]:w-[380px]"
+          >
+            <ChatPanel
+              messages={chat.messages}
+              streaming={chat.streaming}
+              sending={chat.sending}
+              error={chat.error}
+              audience={chat.audience}
+              voiceToggle={chat.config?.voiceToggle ?? false}
+              onSubmit={send}
+              onRetry={chat.retry}
+              onNew={chat.reset}
+              onClose={() => setChatOpen(false)}
+              onAudience={chat.chooseAudience}
+            />
+          </div>
+        </aside>
       </div>
+      {chatOpen !== true && (
+        <button
+          type="button"
+          className={`fixed right-5 bottom-5 z-30 rounded-full bg-[#e8292c] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.2)] ${chatOpen === null ? "min-[960px]:hidden" : ""}`}
+          onClick={() => setChatOpen(true)}
+        >
+          Plan your catering order
+        </button>
+      )}
 
       <InquiryDialog
         open={inquiryOpen}

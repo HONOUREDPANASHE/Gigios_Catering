@@ -13,6 +13,13 @@ type ChatConfig = {
 
 const audienceKey = "gigios-chat-audience";
 
+function customerFacingError(message: string) {
+  if (/groq|api[_ ]?key|\.env|console\.groq/i.test(message)) {
+    return "The assistant is unavailable right now. Please try again in a minute.";
+  }
+  return message;
+}
+
 export function useGigiosChat() {
   const [messages, setMessages] = useState<ChatTurn[]>([]);
   const [streaming, setStreaming] = useState("");
@@ -128,7 +135,7 @@ export function useGigiosChat() {
       setMessages(kept);
       persist(kept);
       setStreaming("");
-      setError(streamError || "No response. Please try again.");
+      setError(customerFacingError(streamError || "No response. Please try again."));
       setFailedText(text);
     }
     sendingRef.current = false;

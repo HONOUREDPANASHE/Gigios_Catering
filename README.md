@@ -15,7 +15,7 @@ The dev server listens on port 3847. `npm run build` then `npm start` runs the p
 
 ## Configure the assistant
 
-The chat panel is the catering assistant from the teammate project. Suggested questions, the customer and staff voices, and the Groq streaming backend all come from `chatbot/`. The menu on the left is this site's menu. "Ask about this item" sends the item name, the prices from `data/menu.ts`, and any quantities already selected. The conversation is kept and sent with each new question.
+The page uses the teammate site’s cream background and her original chat widget size: 380px wide and up to 600px tall (`min(600px, 100vh - 40px)`), docked on the right so it does not cover the menu. On a phone it opens full screen from the “Plan your catering order” button and closes with the ✕. Suggested questions, the customer and staff voices, and the Groq streaming backend all come from `chatbot/`. The menu on the left is this site’s interactive menu. “Ask about this item” sends the item name, the prices from `data/menu.ts`, and any quantities already selected. The conversation is kept and sent with each new question.
 
 Copy `.env.example` to `.env.local` and set:
 

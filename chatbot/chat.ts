@@ -54,8 +54,7 @@ const messages = {
   },
 } satisfies Record<Audience, Record<string, string>>;
 
-export const missingKeyMessage =
-  "GROQ_API_KEY is not set on the server. Add it to .env.local and restart. Create a key at https://console.groq.com/keys";
+export const missingKeyMessage = `The assistant is unavailable right now. Please try again in a minute, or call Gigio's at ${phone}.`;
 
 // The widget keeps the conversation and sends it each turn, so the server stays stateless.
 export function parseMessages(body: unknown): ChatTurn[] | string {
@@ -130,6 +129,7 @@ export async function runChat(
   const audience = pickAudience(body);
 
   if (!groqConfigured()) {
+    console.error("chat unavailable: GROQ_API_KEY is not set");
     send({ type: "error", message: missingKeyMessage });
     send({ type: "done" });
     return { status: 200 };

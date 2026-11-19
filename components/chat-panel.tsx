@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import type { Audience, ChatTurn } from "@/components/use-gigios-chat";
-import { Button } from "@/components/ui/button";
 
 const voices: Record<
   Audience,
@@ -93,7 +92,7 @@ function Bubble({
 }) {
   if (role === "user") {
     return (
-      <div className="max-w-[88%] self-end rounded-2xl rounded-br-sm bg-button px-3 py-2.5 whitespace-pre-wrap text-white">
+      <div className="max-w-[88%] self-end rounded-[14px] rounded-br bg-[#e8292c] px-3 py-2.5 whitespace-pre-wrap text-white">
         {text}
       </div>
     );
@@ -103,7 +102,7 @@ function Bubble({
       className={
         role === "error"
           ? "max-w-[88%] self-start rounded-2xl rounded-bl-sm bg-[#fdecea] px-3 py-2.5 text-[#8a1c13]"
-          : "chat-md max-w-[88%] self-start rounded-2xl rounded-bl-sm bg-white px-3 py-2.5 shadow-sm"
+          : "chat-md max-w-[88%] self-start rounded-[14px] rounded-bl bg-[#f6f1ec] px-3 py-2.5"
       }
     >
       {role === "error" ? (
@@ -139,10 +138,10 @@ export function ChatPanel({
   error,
   audience,
   voiceToggle,
-  groqConfigured,
   onSubmit,
   onRetry,
   onNew,
+  onClose,
   onAudience,
 }: {
   messages: ChatTurn[];
@@ -151,10 +150,10 @@ export function ChatPanel({
   error: string | null;
   audience: Audience;
   voiceToggle: boolean;
-  groqConfigured: boolean | null;
   onSubmit: (text: string) => void;
   onRetry: () => void;
   onNew: () => void;
+  onClose: () => void;
   onAudience: (audience: Audience) => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -179,26 +178,38 @@ export function ChatPanel({
   }
 
   return (
-    <div className="flex h-full max-h-full min-h-0 flex-col overflow-hidden bg-[#fff4ee]">
-      <div className="flex items-start justify-between gap-3 border-b border-line bg-button px-4 py-3 text-white">
+    <section
+      data-chat-panel
+      role="dialog"
+      aria-label="Gigio's catering assistant"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-[#e6ded6] bg-white text-[15px] leading-snug text-[#1f1a17] shadow-[0_12px_40px_rgba(0,0,0,0.25)] max-[959px]:rounded-none"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+    >
+      <header className="flex items-center justify-between gap-2 bg-[#e8292c] px-3.5 py-3 text-white">
         <div>
-          <h2 className="font-display text-2xl tracking-wide uppercase italic">Gigio&apos;s Catering</h2>
-          <p className="text-sm text-white/90">{voice.subtitle}</p>
+          <strong className="block text-base">Gigio&apos;s Catering</strong>
+          <small className="block text-xs text-white/90">{voice.subtitle}</small>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="border-white/40 bg-transparent text-white hover:bg-white/15"
-          onClick={onNew}
-          disabled={sending || messages.length === 0}
-        >
-          New chat
-        </Button>
-      </div>
+        <div className="flex items-center">
+          <button
+            type="button"
+            className="rounded-md px-2 py-1.5 text-[13px] hover:bg-white/15 disabled:opacity-50"
+            onClick={onNew}
+            disabled={sending || messages.length === 0}
+          >
+            New chat
+          </button>
+          <button type="button" className="rounded-md px-2 py-1.5 text-[13px] hover:bg-white/15" aria-label="Close chat" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+      </header>
       {voiceToggle && (
-        <div className="flex items-center gap-2 border-b border-line bg-white px-4 py-2 text-xs text-muted">
+        <div className="flex items-center gap-2 border-b border-[#e6ded6] bg-[#f6f1ec] px-3.5 py-2 text-xs text-[#6b625c]">
           <span>Testing voice:</span>
-          <div role="radiogroup" aria-label="Who the assistant talks to" className="flex overflow-hidden rounded-full border border-line">
+          <div role="radiogroup" aria-label="Who the assistant talks to" className="flex overflow-hidden rounded-full border border-[#e6ded6]">
             {(["staff", "customer"] as const).map((option) => (
               <button
                 key={option}
@@ -207,8 +218,8 @@ export function ChatPanel({
                 aria-checked={audience === option}
                 className={
                   audience === option
-                    ? "min-h-11 bg-button px-3 font-semibold text-white capitalize"
-                    : "min-h-11 bg-white px-3 capitalize"
+                    ? "min-h-11 bg-[#e8292c] px-3 text-xs text-white capitalize"
+                    : "min-h-11 bg-white px-3 text-xs capitalize"
                 }
                 onClick={() => onAudience(option)}
               >
@@ -220,19 +231,13 @@ export function ChatPanel({
       )}
       <div
         ref={scrollerRef}
-        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3.5 py-3.5"
         onScroll={() => {
           const el = scrollerRef.current;
           if (!el) return;
           stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        {groqConfigured === false && (
-          <p className="rounded-2xl border border-line bg-white px-3 py-2 text-sm">
-            This assistant calls Groq on the server. Add <code>GROQ_API_KEY</code> to <code>.env.local</code> and
-            restart. Create a key at https://console.groq.com/keys
-          </p>
-        )}
         <Bubble role="assistant" text={voice.greeting} />
         {messages.length === 0 && !sending && (
           <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
@@ -240,7 +245,7 @@ export function ChatPanel({
               <button
                 key={suggestion}
                 type="button"
-                className="min-h-11 rounded-full border border-line bg-white px-3 text-left text-sm font-semibold hover:border-rosso"
+                className="rounded-full border border-[#e6ded6] bg-white px-2.5 py-1.5 text-left text-[13px] transition-colors hover:border-[#e8292c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f6feb]"
                 onClick={() => submitText(suggestion)}
               >
                 {suggestion}
@@ -262,31 +267,36 @@ export function ChatPanel({
         {error && (
           <div className="max-w-[88%] self-start rounded-2xl bg-[#fdecea] px-3 py-2.5 text-[#8a1c13]">
             <p>{error}</p>
-            <Button type="button" className="mt-2" onClick={onRetry} disabled={sending}>
+            <button
+              type="button"
+              className="mt-2 min-h-11 rounded-[10px] bg-[#e8292c] px-3.5 text-sm font-semibold text-white disabled:opacity-50"
+              onClick={onRetry}
+              disabled={sending}
+            >
               Try again
-            </Button>
+            </button>
           </div>
         )}
       </div>
       <form
-        className="shrink-0 border-t border-line bg-[#fff4ee] px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="shrink-0 border-t border-[#e6ded6] bg-white px-2.5 pt-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         onSubmit={(event) => {
           event.preventDefault();
           submitText(inputRef.current?.value ?? "");
         }}
       >
-        <label htmlFor="chat-input" className="text-sm font-semibold">
-          Message the catering assistant
+        <label htmlFor="chat-input" className="sr-only">
+          Your message
         </label>
-        <div className="mt-1 flex items-end gap-2">
+        <div className="flex items-end gap-2">
           <textarea
             id="chat-input"
             ref={inputRef}
-            rows={2}
+            rows={1}
             maxLength={2000}
             placeholder={voice.placeholder}
             aria-label="Your message"
-            className="min-h-11 w-full resize-none rounded-2xl border border-line bg-white px-3 py-2 text-base"
+            className="max-h-[120px] min-h-11 w-full resize-none rounded-[10px] border border-[#e6ded6] bg-white px-2.5 py-2 text-[15px] leading-snug"
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
@@ -299,14 +309,18 @@ export function ChatPanel({
               field.style.height = `${field.scrollHeight}px`;
             }}
           />
-          <Button type="submit" disabled={sending}>
+          <button
+            type="submit"
+            disabled={sending}
+            className="min-h-11 rounded-[10px] bg-[#e8292c] px-3.5 text-sm font-semibold text-white disabled:opacity-50"
+          >
             Send
-          </Button>
+          </button>
         </div>
         <p className="mt-1 text-center text-[11px] text-muted">
           AI assistant · estimates only · orders by phone or email
         </p>
       </form>
-    </div>
+    </section>
   );
 }
