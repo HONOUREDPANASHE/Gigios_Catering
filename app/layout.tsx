@@ -1,16 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Fredoka, Source_Sans_3 } from "next/font/google";
+import { Barlow_Condensed, DM_Sans, Fredoka } from "next/font/google";
 import "./globals.css";
 
-const body = Source_Sans_3({
+const placa = Barlow_Condensed({
   subsets: ["latin"],
-  variable: "--font-body",
+  weight: ["400", "600", "700"],
+  variable: "--font-placa",
+});
+
+const troia = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-troia",
 });
 
 const display = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["600", "700"],
-  style: ["normal", "italic"],
   variable: "--font-display",
 });
 
@@ -37,11 +44,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${body.variable} ${display.variable} ${wordmark.variable} h-full antialiased`}
+      className={`${placa.variable} ${troia.variable} ${display.variable} ${wordmark.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-ink">
         <a
-          href="#menu-scroller"
+          href="#catering-menu"
           className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-white focus:px-3 focus:py-2"
         >
           Skip to the catering menu
