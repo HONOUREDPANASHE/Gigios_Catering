@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
-import { menuCategories, type MenuItem, type MenuVariant } from "@/data/menu";
+import { cheeseToppings, menuCategories, type MenuItem, type MenuVariant } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
-import type { InquiryLine } from "@/lib/inquiry";
+import { lineKey, type InquiryLine } from "@/lib/inquiry";
+import { cheeseToppingUnitCents, normalizeCheeseToppings } from "@/lib/menu";
 import { formatMoney } from "@/lib/money";
 
 function variantNote(item: MenuItem, variant: MenuVariant): string | null {
@@ -24,6 +25,8 @@ export function MenuBrowser({
   onChangeQuantity,
   onAsk,
   askingDisabled,
+  onAdded,
+  stickyReview,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -32,6 +35,8 @@ export function MenuBrowser({
   onChangeQuantity: (line: InquiryLine, quantity: number) => void;
   onAsk: (item: MenuItem) => void;
   askingDisabled: boolean;
+  onAdded: (message: string) => void;
+  stickyReview: ReactNode;
 }) {
   const needle = query.trim().toLowerCase();
   const categories = menuCategories
@@ -105,7 +110,8 @@ export function MenuBrowser({
               );
             })}
           </nav>
-          <label className="relative block h-11 w-full shrink-0 md:w-[230px]">
+          <div className="flex shrink-0 items-center gap-3">
+          <label className="relative block h-11 min-w-0 w-full md:w-[230px]">
             <span className="sr-only">Search the catering menu</span>
             <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6d6764]" aria-hidden="true" />
             <input
@@ -117,6 +123,8 @@ export function MenuBrowser({
               type="search"
             />
           </label>
+          {stickyReview}
+          </div>
         </div>
         <p className="sr-only" aria-live="polite">
           {query.trim() ? `${categories.reduce((sum, group) => sum + group.items.length, 0)} menu items match.` : ""}
@@ -152,6 +160,7 @@ export function MenuBrowser({
                   onChangeQuantity={onChangeQuantity}
                   onAsk={onAsk}
                   askingDisabled={askingDisabled}
+                  onAdded={onAdded}
                 />
               ))}
             </div>
@@ -187,6 +196,7 @@ function MenuRow({
   onChangeQuantity,
   onAsk,
   askingDisabled,
+  onAdded,
 }: {
   item: MenuItem;
   inquiry: InquiryLine[];
@@ -194,13 +204,33 @@ function MenuRow({
   onChangeQuantity: (line: InquiryLine, quantity: number) => void;
   onAsk: (item: MenuItem) => void;
   askingDisabled: boolean;
+  onAdded: (message: string) => void;
 }) {
+  const cheese = item.id === "cheese";
   const [variantId, setVariantId] = useState(item.variants[0]?.id ?? "");
+  const [toppingIds, setToppingIds] = useState<string[]>([]);
+  const [toppingsOpen, setToppingsOpen] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
   const variant = item.variants.find((row) => row.id === variantId) ?? item.variants[0];
-  const current = inquiry.find((line) => line.itemId === item.id && line.variantId === variant?.id && line.addonId == null);
+  const selectedToppings = cheese ? normalizeCheeseToppings(toppingIds) : [];
+  const draft: InquiryLine | null = variant
+    ? { itemId: item.id, variantId: variant.id, addonId: null, toppingIds: selectedToppings, quantity: 1 }
+    : null;
+  const current = draft ? inquiry.find((line) => lineKey(line) === lineKey(draft)) : undefined;
   const minimum = variant?.minimumQuantity ?? 1;
   const [draftQuantity, setDraftQuantity] = useState(minimum);
   const quantity = current?.quantity ?? draftQuantity;
+
+  useEffect(() => {
+    if (!justAdded) return;
+    const timer = window.setTimeout(() => setJustAdded(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [justAdded]);
+
+  function unitFor(variantRowId: string): number {
+    if (cheese) return cheeseToppingUnitCents(variantRowId, selectedToppings);
+    return item.variants.find((row) => row.id === variantRowId)?.priceCents ?? 0;
+  }
 
   function setQuantity(next: number) {
     const bounded = Math.min(99, Math.max(minimum, next));
@@ -209,104 +239,184 @@ function MenuRow({
   }
 
   function add() {
-    if (!variant) return;
-    if (current) onChangeQuantity(current, quantity);
-    else onAdd({ itemId: item.id, variantId: variant.id, addonId: null, quantity });
+    if (!variant || !draft) return;
+    const line = { ...draft, quantity };
+    if (current) onChangeQuantity({ ...current, quantity }, quantity);
+    else onAdd(line);
+    setJustAdded(true);
+    const toppingText = selectedToppings.length ? ` with ${selectedToppings.length} topping${selectedToppings.length === 1 ? "" : "s"}` : "";
+    onAdded(`Added ${quantity} ${item.name}, ${variant.label}${toppingText}.`);
   }
 
   return (
-    <article id={`item-${item.id}`} className="grid grid-cols-1 gap-x-6 py-5 md:grid-cols-[minmax(0,1fr)_11rem]">
-      <div className="md:col-start-1">
-        <h3 className="font-[family-name:var(--font-troia)] text-[18px] font-bold text-[#231f20]">{item.name}</h3>
-        {item.description && (
-          <p className="font-[family-name:var(--font-troia)] mt-1 max-w-2xl text-[15px] text-[#231f20] italic">{item.description}</p>
+    <article id={`item-${item.id}`} className="py-5">
+      <div className="lg:grid lg:max-w-[52rem] lg:grid-cols-[minmax(0,1fr)_13rem] lg:items-start lg:gap-8">
+        <div>
+          <h3 className="font-[family-name:var(--font-troia)] text-[18px] font-bold text-[#231f20]">{item.name}</h3>
+          {item.description && (
+            <p className="font-[family-name:var(--font-troia)] mt-1 max-w-2xl text-[15px] text-[#231f20] italic">{item.description}</p>
+          )}
+          <ul className="mt-1 text-[14px] text-[#5c5654] italic">
+            {item.variants.map((row) => {
+              const note = variantNote(item, row);
+              return note ? (
+                <li key={`${row.id}-note`}>
+                  {row.label}: {note}
+                </li>
+              ) : null;
+            })}
+            {item.addOns
+              ?.filter((addOn) => !(cheese && addOn.id === "extra-topping"))
+              .map((addOn) => (
+                <li key={addOn.id}>
+                  {addOn.name}:{" "}
+                  {Object.entries(addOn.priceCentsByVariant)
+                    .map(([id, cents]) => {
+                      const label = item.variants.find((row) => row.id === id)?.label ?? id;
+                      return `${label} +${formatMoney(cents)}`;
+                    })
+                    .join(", ")}
+                </li>
+              ))}
+          </ul>
+          <PriceList item={item} variantId={variant?.id} unitFor={unitFor} cheese={cheese} className="mt-2 lg:hidden" />
+        </div>
+        <PriceList item={item} variantId={variant?.id} unitFor={unitFor} cheese={cheese} className="mt-2 hidden lg:block" />
+      </div>
+      <div className="mt-3 flex max-w-[52rem] flex-wrap items-center gap-2">
+        {item.variants.map((row) => {
+          const selected = row.id === variant?.id;
+          return (
+            <button
+              key={row.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => {
+                setVariantId(row.id);
+                const next = { itemId: item.id, variantId: row.id, addonId: null, toppingIds: selectedToppings };
+                const existing = inquiry.find((line) => lineKey(line) === lineKey(next));
+                setDraftQuantity(existing?.quantity ?? row.minimumQuantity ?? 1);
+              }}
+              className={`min-h-11 rounded-full px-3 text-sm ${
+                selected ? "bg-[#231f20] font-bold text-white" : "border border-[#d9d4cf] bg-white text-[#231f20]"
+              }`}
+            >
+              {row.label}
+            </button>
+          );
+        })}
+        {cheese && (
+          <button
+            type="button"
+            aria-expanded={toppingsOpen}
+            className="min-h-11 rounded-full border border-[#d9d4cf] bg-white px-3 text-sm text-[#231f20]"
+            onClick={() => setToppingsOpen((open) => !open)}
+          >
+            {selectedToppings.length > 0 ? `Toppings (${selectedToppings.length})` : "Add toppings"}
+          </button>
         )}
-        <ul className="mt-1 text-[14px] text-[#5c5654] italic">
-          {item.variants.map((row) => {
-            const note = variantNote(item, row);
-            return note ? (
-              <li key={`${row.id}-note`}>
-                {row.label}: {note}
-              </li>
-            ) : null;
-          })}
-          {item.addOns?.map((addOn) => (
-            <li key={addOn.id}>
-              {addOn.name}:{" "}
-              {Object.entries(addOn.priceCentsByVariant)
-                .map(([id, cents]) => {
-                  const label = item.variants.find((row) => row.id === id)?.label ?? id;
-                  return `${label} +${formatMoney(cents)}`;
-                })
-                .join(", ")}
-            </li>
-          ))}
-        </ul>
+        <div className="flex items-center">
+          <button
+            type="button"
+            className="min-h-11 min-w-11 border border-[#d9d4cf] bg-white text-lg"
+            aria-label={`Decrease ${item.name} ${variant?.label ?? ""}`}
+            onClick={() => setQuantity(quantity - 1)}
+          >
+            −
+          </button>
+          <span className="min-w-8 text-center text-sm font-bold tabular-nums">{quantity}</span>
+          <button
+            type="button"
+            className="min-h-11 min-w-11 border border-[#d9d4cf] bg-white text-lg"
+            aria-label={`Increase ${item.name} ${variant?.label ?? ""}`}
+            onClick={() => setQuantity(quantity + 1)}
+          >
+            +
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={add}
+          className="min-h-11 min-w-28 rounded-full bg-[#231f20] px-4 text-sm font-bold text-white hover:bg-black"
+        >
+          {justAdded ? "✓ Added" : `Add ${variant?.label ?? ""}`}
+        </button>
+        <button
+          type="button"
+          onClick={() => onAsk(item)}
+          disabled={askingDisabled}
+          className="min-h-11 px-1 text-sm text-[#231f20] underline decoration-transparent underline-offset-4 hover:decoration-[#231f20] disabled:opacity-50"
+        >
+          Ask about this item
+        </button>
       </div>
-      <ul className="font-[family-name:var(--font-troia)] mt-2 text-[16px] font-bold text-[#231f20] md:col-start-2 md:row-span-2 md:row-start-1 md:mt-0 md:text-right">
-        {item.variants.map((row) => (
-          <li key={row.id} className={`flex items-baseline justify-between gap-4 md:justify-end ${row.id === variant?.id ? "" : "font-normal text-[#5c5654]"}`}>
-            <span>{row.label}</span>
-            <span className="tabular-nums">{formatMoney(row.priceCents)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex flex-wrap items-center gap-2 md:col-start-1">
-          {item.variants.map((row) => {
-            const selected = row.id === variant?.id;
-            return (
-              <button
-                key={row.id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  setVariantId(row.id);
-                  const existing = inquiry.find((line) => line.itemId === item.id && line.variantId === row.id && line.addonId == null);
-                  setDraftQuantity(existing?.quantity ?? row.minimumQuantity ?? 1);
-                }}
-                className={`min-h-11 rounded-full px-3 text-sm ${
-                  selected ? "bg-[#231f20] font-bold text-white" : "border border-[#d9d4cf] bg-white text-[#231f20]"
-                }`}
-              >
-                {row.label}
-              </button>
-            );
-          })}
-          <div className="flex items-center">
-            <button
-              type="button"
-              className="min-h-11 min-w-11 border border-[#d9d4cf] bg-white text-lg"
-              aria-label={`Decrease ${item.name} ${variant?.label ?? ""}`}
-              onClick={() => setQuantity(quantity - 1)}
-            >
-              −
-            </button>
-            <span className="min-w-8 text-center text-sm font-bold tabular-nums">{quantity}</span>
-            <button
-              type="button"
-              className="min-h-11 min-w-11 border border-[#d9d4cf] bg-white text-lg"
-              aria-label={`Increase ${item.name} ${variant?.label ?? ""}`}
-              onClick={() => setQuantity(quantity + 1)}
-            >
-              +
-            </button>
+      {cheese && toppingsOpen && (
+        <div className="mt-3 max-w-[52rem] rounded-2xl border border-[#e6e2df] p-3">
+          <p className="text-sm text-[#5c5654]">Each extra topping is $3.00 on a 16″ and $3.50 on an 18″.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {cheeseToppings.map((topping) => {
+              const selected = selectedToppings.includes(topping.id);
+              return (
+                <button
+                  key={topping.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    const nextIds = toppingIds.includes(topping.id)
+                      ? toppingIds.filter((id) => id !== topping.id)
+                      : [...toppingIds, topping.id];
+                    setToppingIds(nextIds);
+                    const next = {
+                      itemId: item.id,
+                      variantId: variant?.id ?? "",
+                      addonId: null,
+                      toppingIds: normalizeCheeseToppings(nextIds),
+                    };
+                    const existing = inquiry.find((line) => lineKey(line) === lineKey(next));
+                    setDraftQuantity(existing?.quantity ?? minimum);
+                  }}
+                  className={`min-h-11 rounded-full px-3 text-sm ${
+                    selected ? "bg-[#231f20] font-semibold text-white" : "border border-[#d9d4cf] bg-white"
+                  }`}
+                >
+                  {topping.name}
+                </button>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            onClick={add}
-            className="min-h-11 rounded-full bg-[#231f20] px-4 text-sm font-bold text-white hover:bg-black"
-          >
-            Add {variant?.label}
-          </button>
-          <button
-            type="button"
-            onClick={() => onAsk(item)}
-            disabled={askingDisabled}
-            className="min-h-11 px-1 text-sm text-[#231f20] underline decoration-transparent underline-offset-4 hover:decoration-[#231f20] disabled:opacity-50"
-          >
-            Ask about this item
-          </button>
-      </div>
+        </div>
+      )}
     </article>
+  );
+}
+
+function PriceList({
+  item,
+  variantId,
+  unitFor,
+  cheese,
+  className,
+}: {
+  item: MenuItem;
+  variantId: string | undefined;
+  unitFor: (variantId: string) => number;
+  cheese: boolean;
+  className: string;
+}) {
+  return (
+    <ul className={`font-[family-name:var(--font-troia)] text-[16px] text-[#231f20] ${className}`}>
+      {item.variants.map((row) => {
+        const selected = row.id === variantId;
+        return (
+          <li key={row.id} className={`flex items-baseline justify-between gap-4 ${selected ? "font-bold" : "font-normal text-[#5c5654]"}`}>
+            <span>{row.label}</span>
+            <span className="tabular-nums">
+              {formatMoney(unitFor(row.id))}
+              {cheese && selected ? " per pizza" : ""}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

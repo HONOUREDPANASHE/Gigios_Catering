@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { menuCategories } from "@/data/menu";
 import { extractFacts } from "@/lib/facts";
-import { buildInquirySummary, minimumWarnings } from "@/lib/inquiry";
+import {
+  buildCateringEmail,
+  cateringMailto,
+  deliveryFieldErrors,
+  inquirySubtotalCents,
+  minimumWarnings,
+  type InquiryLine,
+} from "@/lib/inquiry";
+import { cheeseToppingUnitCents } from "@/lib/menu";
 import { buildPlan } from "@/lib/planner";
 
 test("menu prices match the catering PDF", () => {
@@ -159,23 +167,73 @@ test("phone numbers and pizza counts are not treated as a budget or headcount", 
   assert.equal(facts.budgetCents, null);
 });
 
-test("inquiry summary totals 3 cheese pizzas and a full garden salad", () => {
-  const summary = buildInquirySummary({
-    lines: [
-      { itemId: "cheese", variantId: "16", addonId: null, quantity: 3 },
-      { itemId: "garden-salad", variantId: "full", addonId: null, quantity: 1 },
-    ],
-    groupSize: 20,
-    budgetCents: 15000,
-    occasion: "Office lunch",
-    notes: "Need it Friday if possible",
+test("cheese topping prices stay on separate lines and match the email", () => {
+  assert.equal(cheeseToppingUnitCents("16", []), 1999);
+  assert.equal(cheeseToppingUnitCents("16", ["sausage", "sausage", ""]), 2299);
+  assert.equal(cheeseToppingUnitCents("16", ["pepperoni", "mushrooms"]), 2599);
+  assert.equal(cheeseToppingUnitCents("18", ["pepperoni", "mushrooms"]), 3099);
+  const plain: InquiryLine = { itemId: "cheese", variantId: "16", addonId: null, quantity: 3 };
+  const custom: InquiryLine = {
+    itemId: "cheese",
+    variantId: "16",
+    addonId: null,
+    toppingIds: ["mushrooms", "pepperoni"],
+    quantity: 1,
+  };
+  const custom18: InquiryLine = { ...custom, variantId: "18", quantity: 2 };
+  assert.equal(inquirySubtotalCents([plain]), 5997);
+  assert.equal(inquirySubtotalCents([custom18]), 6198);
+  const mixed = [plain, custom];
+  assert.equal(mixed.reduce((sum, line) => sum + line.quantity, 0), 4);
+  assert.equal(inquirySubtotalCents(mixed), 8596);
+  const email = buildCateringEmail(mixed, {
+    fullName: "Ada Lovelace",
+    phone: "847-555-0100",
+    location: "1001 Davis St #4 & suite B",
+    date: "2026-12-04",
+    time: "14:30",
+    groupSize: "20",
+    notes: "",
   });
-  assert.match(summary, /Estimated menu subtotal: \$144\.97/);
-  assert.match(summary, /3 × Cheese \(16"\) — \$19\.99 each — \$59\.97/);
-  assert.match(summary, /1 × Garden Salad \(Full pan\) — \$85\.00 each — \$85\.00/);
-  assert.match(summary, /not an order/i);
-  assert.match(summary, /Office lunch/);
-  assert.match(summary, /Taxes, delivery, and other charges are not included/);
+  assert.equal(email.to, "GIGIOSCATERING@PESCARAHOSPITALITY.COM");
+  assert.equal(email.subject, "Catering delivery order for Friday, December 4, 2026");
+  assert.match(email.body, /3 × Cheese Pizza \(16″\) — \$19\.99 each — \$59\.97/);
+  assert.match(email.body, /1 × Cheese Pizza \(16″, Mushrooms, Pepperoni\) — \$25\.99 each — \$25\.99/);
+  assert.match(email.body, /Estimated menu subtotal: \$85\.96/);
+  assert.match(email.body, /Delivery location: 1001 Davis St #4 & suite B/);
+  assert.match(email.body, /Preferred delivery time: 2:30 PM \(Evanston time\)/);
+  assert.match(email.body, /Group size: 20/);
+  assert.doesNotMatch(email.body, /Notes for the restaurant/);
+  assert.match(email.text, /^To: GIGIOSCATERING@PESCARAHOSPITALITY\.COM\nSubject: /);
+  const href = cateringMailto(email);
+  assert.match(href, /^mailto:GIGIOSCATERING@PESCARAHOSPITALITY\.COM\?/);
+  const params = new URLSearchParams(href.slice(href.indexOf("?") + 1));
+  assert.equal(params.get("subject"), email.subject);
+  assert.equal(params.get("body"), email.body);
+  assert.match(params.get("body") ?? "", /#4 & suite B/);
+  const errors = deliveryFieldErrors(
+    { fullName: " ", phone: "123", location: "", date: "2026-02-31", time: "25:99", groupSize: "", notes: "" },
+    0,
+  );
+  assert.equal(errors.items, "Add at least one item from the menu.");
+  assert.ok(errors.fullName && errors.phone && errors.location && errors.date && errors.time);
+  assert.equal(
+    Object.keys(
+      deliveryFieldErrors(
+        {
+          fullName: "Ada",
+          phone: "(847) 555-0100",
+          location: "1001 Davis St",
+          date: "2026-12-04",
+          time: "14:30",
+          groupSize: "",
+          notes: "",
+        },
+        1,
+      ),
+    ).length,
+    0,
+  );
 });
 
 test("inquiry warns when the pizza minimum is not met", () => {

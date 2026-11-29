@@ -39,6 +39,26 @@ body {
   outline-offset: 2px;
 }
 
+@keyframes review-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(35 31 32 / 45%);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgb(35 31 32 / 0%);
+  }
+}
+
+.review-pulse {
+  animation: review-pulse 700ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review-pulse {
+    animation: none;
+    outline: 3px solid #ee302f;
+  }
+}
+
 .menu-slash {
   height: 6px;
   background-image: repeating-linear-gradient(

@@ -182,7 +182,7 @@ export function ChatPanel({
       data-chat-panel
       role="dialog"
       aria-label="Gigio's catering assistant"
-      className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-[#e6ded6] bg-white text-[15px] leading-snug text-[#1f1a17] shadow-[0_12px_40px_rgba(0,0,0,0.25)] max-[959px]:rounded-none"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden border border-[#e6ded6] bg-white text-[15px] leading-snug text-[#1f1a17] max-[959px]:rounded-none min-[960px]:border-0"
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}

@@ -1,6 +1,8 @@
 import {
   categoryForItem,
+  cheeseToppings,
   menuCategories,
+  type CheeseToppingId,
   type MenuAddOn,
   type MenuCategory,
   type MenuItem,
@@ -42,6 +44,25 @@ export function getAddOn(item: MenuItem, addOnId: string): MenuAddOn {
   const addOn = item.addOns?.find((row) => row.id === addOnId);
   if (!addOn) throw new Error(`Unknown add-on ${addOnId} on ${item.id}`);
   return addOn;
+}
+
+/** Drops blanks, unknowns, and duplicates. Order follows the printed party-pizza toppings. */
+export function normalizeCheeseToppings(ids: readonly string[] | undefined): CheeseToppingId[] {
+  const selected = new Set((ids ?? []).map((id) => id.trim()).filter(Boolean));
+  return cheeseToppings.filter((topping) => selected.has(topping.id)).map((topping) => topping.id);
+}
+
+export function cheeseToppingNames(ids: readonly string[] | undefined): string[] {
+  const selected = new Set(normalizeCheeseToppings(ids));
+  return cheeseToppings.filter((topping) => selected.has(topping.id)).map((topping) => topping.name);
+}
+
+export function cheeseToppingUnitCents(variantId: string, toppingIds: readonly string[] | undefined): number {
+  const item = getItem("cheese");
+  const base = getVariant(item, variantId).priceCents;
+  const each = getAddOn(item, "extra-topping").priceCentsByVariant[variantId];
+  if (each == null) throw new Error(`Cheese topping has no price for ${variantId}`);
+  return base + normalizeCheeseToppings(toppingIds).length * each;
 }
 
 export function unitPriceCents(

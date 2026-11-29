@@ -1,21 +1,28 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Image from "next/image";
+import { MessageCircle } from "lucide-react";
 import type { MenuItem } from "@/data/menu";
 import { restaurant } from "@/data/restaurant";
 import { askAboutItemMessage } from "@/lib/ask-item";
-import type { InquiryLine } from "@/lib/inquiry";
-import { Button } from "@/components/ui/button";
+import { inquirySubtotalCents, lineKey, type DeliveryDetails, type InquiryLine } from "@/lib/inquiry";
+import { formatMoney } from "@/lib/money";
 import { ChatPanel } from "@/components/chat-panel";
 import { useGigiosChat } from "@/components/use-gigios-chat";
 import { InquiryDialog } from "@/components/inquiry-dialog";
 import { MenuBrowser } from "@/components/menu-browser";
 import { CheckerStrip, Wordmark } from "@/components/wordmark";
 
-function lineKey(line: Pick<InquiryLine, "itemId" | "variantId" | "addonId">) {
-  return `${line.itemId}:${line.variantId}:${line.addonId ?? ""}`;
-}
+const emptyDelivery: DeliveryDetails = {
+  fullName: "",
+  phone: "",
+  location: "",
+  date: "",
+  time: "",
+  groupSize: "",
+  notes: "",
+};
 
 export function CateringApp() {
   const [chatOpen, setChatOpen] = useState(false);
@@ -23,10 +30,12 @@ export function CateringApp() {
   const [lines, setLines] = useState<InquiryLine[]>([]);
   const chat = useGigiosChat();
   const [inquiryOpen, setInquiryOpen] = useState(false);
-  const [groupSize, setGroupSize] = useState("");
-  const [budget, setBudget] = useState("");
-  const [occasion, setOccasion] = useState("");
-  const [notes, setNotes] = useState("");
+  const [delivery, setDelivery] = useState<DeliveryDetails>(emptyDelivery);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const [reviewPulse, setReviewPulse] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const headerRef = useRef<HTMLElement>(null);
+  const menuScroll = useRef(0);
 
   useEffect(() => {
     const apply = () => {
@@ -44,6 +53,20 @@ export function CateringApp() {
       window.removeEventListener("resize", apply);
     };
   }, []);
+
+  useEffect(() => {
+    const node = headerRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setHeaderVisible(entry?.isIntersecting ?? true));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!reviewPulse) return;
+    const timer = window.setTimeout(() => setReviewPulse(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [reviewPulse]);
 
   function mergeLines(additions: InquiryLine[]) {
     setLines((current) => {
@@ -66,9 +89,10 @@ export function CateringApp() {
   }
 
   function changeQuantity(target: InquiryLine, quantity: number) {
+    const bounded = Math.min(99, Math.max(0, quantity));
     setLines((current) =>
       current
-        .map((line) => (lineKey(line) === lineKey(target) ? { ...line, quantity } : line))
+        .map((line) => (lineKey(line) === lineKey(target) ? { ...line, quantity: bounded } : line))
         .filter((line) => line.quantity > 0),
     );
   }
@@ -83,6 +107,27 @@ export function CateringApp() {
   }
 
   const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const subtotal = inquirySubtotalCents(lines);
+
+  function noteAddition(message: string) {
+    setAnnouncement(message);
+    setReviewPulse(true);
+  }
+
+  function reviewButton(compact: boolean) {
+    const label = count > 0 ? `Review (${count}) · ${formatMoney(subtotal)}` : "Review";
+    return (
+      <button
+        type="button"
+        data-review-button
+        onClick={() => setInquiryOpen(true)}
+        className={`min-h-12 rounded-full bg-[#231f20] px-4 text-sm font-semibold whitespace-nowrap text-white hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#231f20] ${reviewPulse ? "review-pulse" : ""} ${compact ? "px-3" : "px-5 text-base"}`}
+      >
+        {compact && count > 0 ? `Review (${count})` : label}
+        <span className="sr-only">{count > 0 ? `, estimated menu subtotal ${formatMoney(subtotal)}` : ""}</span>
+      </button>
+    );
+  }
 
   function openInteractiveMenu(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -94,17 +139,18 @@ export function CateringApp() {
   }
 
   return (
-    <div className="bg-white text-[#231f20]">
+    <div className={`bg-white text-[#231f20] ${chatOpen ? "min-[960px]:pr-[400px]" : ""}`}>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
       <CheckerStrip />
-      <header className="flex items-center justify-between gap-4 bg-white px-4 py-4 sm:px-8">
+      <header ref={headerRef} className="flex items-center justify-between gap-3 bg-white px-4 py-4 sm:px-8">
         <Wordmark />
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <a className="text-sm font-semibold whitespace-nowrap text-[#231f20]" href={`tel:${restaurant.phoneTel}`}>
             {restaurant.phoneDisplay}
           </a>
-          <Button type="button" className="bg-[#231f20] hover:bg-black" onClick={() => setInquiryOpen(true)}>
-            Review{count > 0 ? ` (${count})` : ""}
-          </Button>
+          {headerVisible ? reviewButton(false) : null}
         </div>
       </header>
 
@@ -152,11 +198,13 @@ export function CateringApp() {
           onChangeQuantity={changeQuantity}
           onAsk={askAbout}
           askingDisabled={chat.sending}
+          onAdded={noteAddition}
+          stickyReview={headerVisible ? null : reviewButton(true)}
         />
       </main>
 
       {chatOpen && (
-        <div className="fixed inset-0 z-40 flex bg-white min-[960px]:inset-auto min-[960px]:right-5 min-[960px]:bottom-5 min-[960px]:h-[min(600px,calc(100dvh-40px))] min-[960px]:w-[380px] min-[960px]:bg-transparent">
+        <div className="fixed inset-0 z-40 flex bg-white min-[960px]:inset-y-0 min-[960px]:right-0 min-[960px]:left-auto min-[960px]:w-[400px] min-[960px]:border-l min-[960px]:border-[#e6e2df]">
           <div data-chat-frame className="h-full w-full">
             <ChatPanel
               messages={chat.messages}
@@ -168,7 +216,11 @@ export function CateringApp() {
               onSubmit={(text) => void chat.submit(text)}
               onRetry={chat.retry}
               onNew={chat.reset}
-              onClose={() => setChatOpen(false)}
+              onClose={() => {
+                setChatOpen(false);
+                const top = menuScroll.current;
+                window.requestAnimationFrame(() => window.scrollTo(0, top));
+              }}
               onAudience={chat.chooseAudience}
             />
           </div>
@@ -177,12 +229,14 @@ export function CateringApp() {
       {!chatOpen && (
         <button
           type="button"
-          className="fixed right-4 bottom-4 z-30 rounded-full bg-[#e8292c] px-4 py-3 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.2)] min-[700px]:right-5 min-[700px]:bottom-5 min-[700px]:px-5 min-[700px]:py-3.5 min-[700px]:text-[15px]"
-          aria-label="Plan your catering order"
-          onClick={() => setChatOpen(true)}
+          className="fixed right-4 bottom-4 z-30 inline-flex min-h-14 items-center gap-2 rounded-full bg-[#e8292c] px-5 text-base font-semibold text-white shadow-[0_6px_20px_rgba(0,0,0,0.2)]"
+          onClick={() => {
+            menuScroll.current = window.scrollY;
+            setChatOpen(true);
+          }}
         >
-          <span className="min-[700px]:hidden">Chat</span>
-          <span className="hidden min-[700px]:inline">Plan your catering order</span>
+          <MessageCircle className="h-5 w-5" aria-hidden="true" />
+          Catering chat
         </button>
       )}
 
@@ -191,14 +245,8 @@ export function CateringApp() {
         onOpenChange={setInquiryOpen}
         lines={lines}
         onChangeQuantity={changeQuantity}
-        groupSize={groupSize}
-        budget={budget}
-        onGroupSize={setGroupSize}
-        onBudget={setBudget}
-        occasion={occasion}
-        onOccasion={setOccasion}
-        notes={notes}
-        onNotes={setNotes}
+        details={delivery}
+        onDetails={setDelivery}
       />
     </div>
   );

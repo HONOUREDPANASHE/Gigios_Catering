@@ -42,7 +42,20 @@ export type MenuCategory = {
 };
 
 const extraToppingNote =
-  "Printed under Cheese as “Each extra topping +3 / +3.50.” Topping choices are not listed. The menu does not say whether this charge applies to the other party pizzas.";
+  "Printed under Cheese as “Each extra topping +3 / +3.50.” The PDF does not print a separate topping list. The names below are the toppings already named on the other party pizzas.";
+
+/** Toppings named on the other party pizzas in the catering menu. Cheese is the only item that can add them. */
+export const cheeseToppings = [
+  { id: "sausage", name: "Sausage" },
+  { id: "mushrooms", name: "Mushrooms" },
+  { id: "green-pepper", name: "Green pepper" },
+  { id: "onions", name: "Onions" },
+  { id: "pepperoni", name: "Pepperoni" },
+  { id: "bacon", name: "Bacon" },
+  { id: "genoa-salami", name: "Genoa salami" },
+] as const;
+
+export type CheeseToppingId = (typeof cheeseToppings)[number]["id"];
 
 export const menuCategories: MenuCategory[] = [
   {
