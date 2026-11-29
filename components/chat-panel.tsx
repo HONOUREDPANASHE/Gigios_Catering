@@ -181,15 +181,15 @@ export function ChatPanel({
     <section
       data-chat-panel
       role="dialog"
-      aria-label="Gigio's catering assistant"
-      className="flex h-full min-h-0 w-full flex-col overflow-hidden border border-[#e6ded6] bg-white text-[15px] leading-snug text-[#1f1a17] max-[959px]:rounded-none min-[960px]:border-0"
+      aria-label="Catering Assistant"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-[#e6ded6] bg-white text-[15px] leading-snug text-[#1f1a17] shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}
     >
       <header className="flex items-center justify-between gap-2 bg-[#e8292c] px-3.5 py-3 text-white">
         <div>
-          <strong className="block text-base">Gigio&apos;s Catering</strong>
+          <strong className="block text-base">Catering Assistant</strong>
           <small className="block text-xs text-white/90">{voice.subtitle}</small>
         </div>
         <div className="flex items-center">

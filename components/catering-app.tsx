@@ -139,7 +139,7 @@ export function CateringApp() {
   }
 
   return (
-    <div className={`bg-white text-[#231f20] ${chatOpen ? "min-[960px]:pr-[400px]" : ""}`}>
+    <div className="bg-white text-[#231f20]">
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
@@ -204,8 +204,11 @@ export function CateringApp() {
       </main>
 
       {chatOpen && (
-        <div className="fixed inset-0 z-40 flex bg-white min-[960px]:inset-y-0 min-[960px]:right-0 min-[960px]:left-auto min-[960px]:w-[400px] min-[960px]:border-l min-[960px]:border-[#e6e2df]">
-          <div data-chat-frame className="h-full w-full">
+        <div
+          data-chat-frame
+          className="fixed right-5 bottom-5 z-40 h-[min(600px,calc(100dvh-40px))] w-[min(380px,calc(100vw-40px))]"
+        >
+          <div className="h-full w-full">
             <ChatPanel
               messages={chat.messages}
               streaming={chat.streaming}
@@ -236,7 +239,7 @@ export function CateringApp() {
           }}
         >
           <MessageCircle className="h-5 w-5" aria-hidden="true" />
-          Catering chat
+          Catering Assistant
         </button>
       )}
 
