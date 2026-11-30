@@ -156,7 +156,7 @@ export function CateringApp() {
 
       <section className="relative w-full overflow-hidden bg-[#231f20] aspect-[4/5] sm:aspect-[16/9] lg:aspect-[3/1]">
         <Image
-          src="/gigios-storefront.jpg"
+          src="/newimage.jpg"
           alt="Gigio's Pizzeria storefront in Evanston: the chef sign on the brick facade above a black awning."
           fill
           priority
